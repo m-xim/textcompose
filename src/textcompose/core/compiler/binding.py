@@ -132,46 +132,6 @@ def _bind_resolved_renderer(
         name not in bound_slot_names and not isinstance(slot_fns[name], Const) for name in requirements
     )
 
-    # Fast specialized closures for 1-arg and 2-arg renderers.
-    if not has_unbound_req:
-        if len(bound_args) == 1:
-            arg0, fn0 = bound_args[0]
-            rule0 = requirements.get(arg0.name) if arg0.source is ArgSource.SLOT else None
-            if rule0 is None:
-                return lambda frame: normalize_empty(impl(fn0(frame)))
-            if rule0.predicate is None:
-
-                def call_1_not_none(frame: Frame) -> Any:
-                    v0 = fn0(frame)
-                    return None if v0 is None else normalize_empty(impl(v0))
-
-                return call_1_not_none
-            check0 = rule0.accepts
-
-            def call_1_pred(frame: Frame) -> Any:
-                v0 = fn0(frame)
-                return normalize_empty(impl(v0)) if check0(v0) else None
-
-            return call_1_pred
-
-        if len(bound_args) == 2 and bound_args[0][0].name != bound_args[1][0].name:
-            (arg0, fn0), (arg1, fn1) = bound_args
-            rule0 = requirements.get(arg0.name) if arg0.source is ArgSource.SLOT else None
-            rule1 = requirements.get(arg1.name) if arg1.source is ArgSource.SLOT else None
-            if isinstance(fn1, Const) and rule0 is not None and rule0.predicate is None:
-                c1 = fn1.value
-
-                def call_2_req0_c1(frame: Frame) -> Any:
-                    v0 = fn0(frame)
-                    return None if v0 is None else normalize_empty(impl(v0, c1))
-
-                return call_2_req0_c1
-            if rule0 is None and rule1 is None:
-                if isinstance(fn1, Const):
-                    c1 = fn1.value
-                    return lambda frame: normalize_empty(impl(fn0(frame), c1))
-                return lambda frame: normalize_empty(impl(fn0(frame), fn1(frame)))
-
     return _build_shape_cached_binder(impl, requirements, bound_slot_names, bound_args, slot_fns)
 
 
