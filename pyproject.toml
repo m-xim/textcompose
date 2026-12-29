@@ -1,73 +1,189 @@
 [project]
 name = "textcompose"
 version = "1.3.0"
-description = "A Python library for building dynamic, structured text templates using a declarative, compose-based approach"
+description = "Build structured messages from reusable Python components"
 readme = "README.md"
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 authors = [
-    { name = "m-xim", email = "i@m-xim.ru" },
+  { name = "m-xim", email = "i@m-xim.ru" },
 ]
-requires-python = ">=3.10"
-packages = [{ include = "textcompose" }]
+requires-python = ">=3.14"
 dependencies = [
-    "jinja2>=3.1.6",
-    "magic-filter>=1.0.12",
-    "pexpect>=4.9.0",
-    "python-box>=7.3.2",
+  "html-to-markdown>=4.2,<5",
+  "html5lib>=1.1,<2",
+  "lxml>=6.0,<7",
+  "magic-filter>=1.0.12,<3",
+  "markdown-it-py>=4.4,<5",
 ]
-
 keywords = [
-    "template",
-    "text generation",
-    "compose",
-    "structured text",
-    "templating",
-    "logic templates",
+  "compose",
+  "rich-messages",
+  "structured text",
+  "telegram",
+  "template",
+  "templating",
+  "text generation",
 ]
 classifiers = [
-    "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",
-    "Topic :: Text Processing :: General",
-    "License :: OSI Approved :: Apache Software License",
-    "Topic :: Software Development :: Libraries",
-    "Operating System :: OS Independent",
+  "Development Status :: 3 - Alpha",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
+  "Topic :: Software Development :: Libraries",
+  "Topic :: Text Processing :: General",
+  "Typing :: Typed",
 ]
 
 [project.urls]
 Homepage = "https://github.com/m-xim/textcompose"
 Repository = "https://github.com/m-xim/textcompose"
 Issues = "https://github.com/m-xim/textcompose/issues"
+Changelog = "https://github.com/m-xim/textcompose/blob/main/CHANGELOG.md"
 
-[dependency-groups]
-dev = [
-    "ruff",
-    "ty",
-    "pytest",
+[project.optional-dependencies]
+aiogram = [
+  "aiogram>=3.34,<4",
+]
+aiogram-dialog = [
+  "aiogram-dialog>=2.4,<3",
+]
+jinja = [
+  "jinja2>=3.1,<4",
+]
+maxo = [
+  "maxo>=0.10,<0.11",
+]
+sulguk = [
+  "sulguk>=0.13,<1",
 ]
 
 [build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
 
-[tool.ruff]
-line-length = 120
-
-[tool.ruff.lint]
-ignore = ["COM812"]
-
-[tool.semantic_release]
-version_source = "pyproject"
-commit_message = "chore(release): {version}"
-version_toml = [
-    "pyproject.toml:project.version",
+[dependency-groups]
+dev = [
+  "coverage>=7.13,<8",
+  "hypothesis>=6.179,<7",
+  "pytest>=9.2,<10",
+  "pytest-randomly>=4.0,<6",
+  "pytest-timeout>=2.4,<3",
+  "textcompose[aiogram,aiogram-dialog,jinja,maxo,sulguk]",
+]
+lint = [
+  "ruff>=0.17,<1",
+  "slotscheck>=0.19,<1",
+  "ty>=1.5,<2",
+  "typos>=1.30,<2",
+  "zizmor>=1.14,<2",
 ]
 
-[tool.semantic_release.branches.main]
-match = "main"
+[tool.uv]
+add-bounds = "major"
 
-[tool.semantic_release.branches.dev]
-match = "dev"
-prerelease = true
+[tool.pytest]
+testpaths = ["tests"]
+strict = true
+addopts = ["-ra"]
+filterwarnings = ["error"]
+timeout = "60"
+norecursedirs = [".hypothesis", "notice"]
+
+[tool.coverage.run]
+source = ["textcompose"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+
+[tool.ty.environment]
+extra-paths = ["benchmarks"]
+
+[tool.ty.src]
+include = ["src", "tests"]
+exclude = ["notice"]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 120
+src = ["src"]
+extend-exclude = ["*.md", "benchmarks", "notice"]
+
+[tool.ruff.format]
+skip-magic-trailing-comma = false
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+  "A001",
+  "A002",
+  "A004",
+  "ANN",
+  "ARG001",
+  "ARG002",
+  "ARG005",
+  "BLE001",
+  "C901",
+  "COM812",
+  "CPY001",
+  "D",
+  "E501",
+  "E731",
+  "EM101",
+  "EM102",
+  "ERA001",
+  "FBT001",
+  "FBT002",
+  "FBT003",
+  "FIX002",
+  "ISC001",
+  "N802",
+  "N806",
+  "N815",
+  "N818",
+  "PGH003",
+  "PLC0415",
+  "PLR09",
+  "PLR2004",
+  "RUF001",
+  "RUF002",
+  "RUF003",
+  "RUF059",
+  "SLF001",
+  "TC001",
+  "TC002",
+  "TC003",
+  "TD002",
+  "TD003",
+  "TRY003",
+]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"aiogram".msg = "Only telegram targets and integrations may import aiogram: textcompose[aiogram] is optional."
+"aiogram_dialog".msg = "Only textcompose.integrations.aiogram_dialog may import aiogram_dialog: textcompose[aiogram-dialog] is optional."
+"maxo".msg = "Only textcompose.integrations.maxo may import maxo: textcompose[maxo] is optional."
+"jinja2".msg = "Only textcompose.nodes.inline.jinja may import jinja2: textcompose[jinja] is optional."
+"sulguk".msg = "Only textcompose.integrations.sulguk may import sulguk: textcompose[sulguk] is optional."
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*" = ["E402", "E711", "INP001", "N811", "PLR2004", "PT006", "PT011", "PT012", "PT018", "S101", "S102", "S105", "S106", "S701", "SLOT000", "TID251"]
+"src/textcompose/nodes/aliases.py" = ["N814", "N817"]
+"src/textcompose/nodes/inline/jinja.py" = ["S701", "S704", "TID251"]
+"src/textcompose/targets/telegram/**/*" = ["TID251"]
+"src/textcompose/targets/telegram_rich/**/*" = ["TID251"]
+"src/textcompose/integrations/aiogram_dialog.py" = ["TID251"]
+"src/textcompose/integrations/maxo.py" = ["TID251"]
+"src/textcompose/integrations/sulguk.py" = ["TID251"]
+
+[tool.typos.files]
+extend-exclude = [
+  "CHANGELOG.md",
+  "benchmarks/results/**",
+  "notice/**",
+]
