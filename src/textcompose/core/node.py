@@ -39,11 +39,18 @@ def initialize_node_class(cls: type[Node[Any]]) -> None:
                     raise SchemaError(f"Invalid kind {arg!r} for {cls.__name__}: expected a subclass of Kind")
 
     cls._renders = {(level, key): name for level, key, name in scan_mro(cls, RENDERS_KEY)}
-    for owner_level, key in cls._renders:
-        if isinstance(key, type) and issubclass(key, Node):
-            raise SchemaError(
-                f"{owner_level.__name__}: @renders({key.__name__}) — a Node renders for Formats, not other Nodes"
-            )
+    if cls._renders:
+        from textcompose.core.format import Target
+
+        for owner_level, key in cls._renders:
+            key_cls = get_origin(key) or key
+            if isinstance(key_cls, type) and issubclass(key_cls, Node):
+                raise SchemaError(
+                    f"{owner_level.__name__}: @renders({key_cls.__name__}) — a Node renders for Formats, not other Nodes"
+                )
+            if not (isinstance(key_cls, type) and issubclass(key_cls, Target)):
+                key_name = getattr(key, "__name__", repr(key))
+                raise SchemaError(f"{owner_level.__name__}: @renders({key_name}) in a Node must target a Format class")
 
     if "__init__" in vars(cls):
         cls.schema = extract_node_schema(
@@ -53,6 +60,7 @@ def initialize_node_class(cls: type[Node[Any]]) -> None:
             lazy_alias=Lazy,
             kind_base=Kind,
             block_cls=Block,
+            node_base=Node,
         )
 
 

@@ -1,11 +1,11 @@
 from annotationlib import Format as AnnFormat
+from enum import StrEnum
 from inspect import Parameter
 from types import UnionType
 from typing import (
     TYPE_CHECKING,
     Annotated,
     Any,
-    Literal,
     NamedTuple,
     TypeVar,
     Union,
@@ -21,7 +21,29 @@ from textcompose.core.require import Require
 if TYPE_CHECKING:
     from textcompose.core.node import Kind, Node
 
-type SlotRole = Literal["child", "children", "items", "param"]
+
+class SlotRole(StrEnum):
+    CHILD = "child"
+    CHILDREN = "children"
+    ITEMS = "items"
+    PARAM = "param"
+
+
+class ArgSource(StrEnum):
+    SLOT = "slot"
+    OPTION = "option"
+    FRAME = "frame"
+    ENV = "env"
+    NODE = "node"
+    COMPILER = "compiler"
+    FORMAT = "format"
+
+
+class RenderSide(StrEnum):
+    FORMAT = "format"
+    NODE = "node"
+
+
 type BindingPlanKey = type
 
 
@@ -34,17 +56,19 @@ class SlotSpec(NamedTuple):
 
 
 class ArgBinding(NamedTuple):
-    source: Literal["slot", "option", "frame", "env", "node", "compiler", "format"]
+    source: ArgSource
     name: str
     option_type: type | None = None
     default: Any = Parameter.empty
 
 
 class BindingPlan(NamedTuple):
-    side: Literal["format", "node"]
+    side: RenderSide
     method_name: str
     bindings: tuple[ArgBinding, ...]
     required_slots: tuple[str, ...]
+    slots_to_compile: tuple[SlotSpec, ...] = ()
+    schema_requirements: tuple[tuple[str, Require], ...] = ()
 
 
 def extract_node_schema(
@@ -55,6 +79,7 @@ def extract_node_schema(
     lazy_alias: Any,
     kind_base: type,
     block_cls: type,
+    node_base: type,
 ) -> dict[str, SlotSpec]:
     type_params = {t.__name__: t for t in getattr(cls, "__type_params__", ())}
     try:
@@ -94,13 +119,22 @@ def extract_node_schema(
             is_items = origin is items_alias
             if is_items and not many:
                 raise SchemaError(f"{cls.__name__}.__init__: {name!r} uses Items[...] which is only valid on *args")
-            role: SlotRole = "items" if is_items else ("children" if many else "child")
+            role = SlotRole.ITEMS if is_items else (SlotRole.CHILDREN if many else SlotRole.CHILD)
             if requirement is not None and requirement.raw:
                 raise SchemaError(f"{cls.__name__}.__init__: Require(raw=True) is only valid on parameter slots")
             schema[name] = SlotSpec(name=name, role=role, kind=slot_kind, require=requirement, text_rules=False)
+        elif isinstance(hint, type) and issubclass(hint, node_base):
+            if requirement is not None and requirement.raw:
+                raise SchemaError(f"{cls.__name__}.__init__: Require(raw=True) is only valid on parameter slots")
+            role = SlotRole.ITEMS if many else SlotRole.CHILD
+            schema[name] = SlotSpec(
+                name=name, role=role, kind=getattr(hint, "_node_kind", None), require=requirement, text_rules=False
+            )
         else:
             is_text_param = contains_str_in_lazy(hint, lazy_alias)
-            schema[name] = SlotSpec(name=name, role="param", kind=None, require=requirement, text_rules=is_text_param)
+            schema[name] = SlotSpec(
+                name=name, role=SlotRole.PARAM, kind=None, require=requirement, text_rules=is_text_param
+            )
 
     return schema
 
@@ -109,19 +143,12 @@ def build_binding_plan(
     format_cls: type,
     node_cls: type[Node[Any]],
     *,
-    format_root: type,
     option_base: type,
 ) -> BindingPlan:
     plan_key = node_cls
     plans: dict[BindingPlanKey, BindingPlan] = getattr(format_cls, "_plans")  # noqa: B009
     if cached := plans.get(plan_key):
         return cached
-
-    for owner_level, key in getattr(node_cls, "_renders", ()):
-        key_cls = get_origin(key) or key
-        if not (isinstance(key_cls, type) and issubclass(key_cls, format_root)):
-            key_name = getattr(key, "__name__", repr(key))
-            raise SchemaError(f"{owner_level.__name__}: @renders({key_name}) in a Node must target a Format class")
 
     found = find_node_renderer(format_cls, node_cls)
     if found is None:
@@ -131,8 +158,9 @@ def build_binding_plan(
             f"or @renders({node_cls.__name__}) to {format_cls.__name__}"
         )
 
-    side, method_name = found
-    owner = format_cls if side == "format" else node_cls
+    side = RenderSide(found[0])
+    method_name = found[1]
+    owner = format_cls if side is RenderSide.FORMAT else node_cls
     fn = getattr(owner, method_name)
 
     try:
@@ -155,20 +183,20 @@ def build_binding_plan(
         opt_type = extract_option_type(hint, option_base) if hint is not None else None
 
         if opt_type is not None:
-            bindings.append(ArgBinding("option", pname, option_type=opt_type, default=param.default))
+            bindings.append(ArgBinding(ArgSource.OPTION, pname, option_type=opt_type, default=param.default))
         elif pname in allowed_slots:
-            bindings.append(ArgBinding("slot", pname, default=param.default))
+            bindings.append(ArgBinding(ArgSource.SLOT, pname, default=param.default))
             required_slots.append(pname)
         elif pname == "frame":
-            bindings.append(ArgBinding("frame", pname))
+            bindings.append(ArgBinding(ArgSource.FRAME, pname))
         elif pname == "env":
-            bindings.append(ArgBinding("env", pname))
+            bindings.append(ArgBinding(ArgSource.ENV, pname))
         elif pname == "node":
-            bindings.append(ArgBinding("node", pname))
+            bindings.append(ArgBinding(ArgSource.NODE, pname))
         elif pname == "compiler":
-            bindings.append(ArgBinding("compiler", pname))
+            bindings.append(ArgBinding(ArgSource.COMPILER, pname))
         elif pname == "fmt":
-            bindings.append(ArgBinding("format", pname))
+            bindings.append(ArgBinding(ArgSource.FORMAT, pname))
         else:
             unknown.append(pname)
 
@@ -179,11 +207,21 @@ def build_binding_plan(
             f"{node_cls.__name__} slots are ({avail})"
         )
 
+    required_set = set(required_slots)
+    slots_to_compile = tuple(
+        spec for name, spec in node_cls.schema.items() if name in required_set or spec.require is not None
+    )
+    schema_requirements = tuple(
+        (name, spec.require) for name, spec in node_cls.schema.items() if spec.require is not None
+    )
+
     plan = BindingPlan(
         side=side,
         method_name=method_name,
         bindings=tuple(bindings),
         required_slots=tuple(required_slots),
+        slots_to_compile=slots_to_compile,
+        schema_requirements=schema_requirements,
     )
     plans[plan_key] = plan
     return plan
@@ -212,13 +250,14 @@ def contains_str_in_lazy(hint: object, lazy_alias: object) -> bool:
 
 
 def extract_option_type(hint: object, option_base: type) -> type | None:
-    if isinstance(hint, type) and issubclass(hint, option_base):
-        return hint
-    origin = get_origin(hint)
-    if origin in (Union, UnionType):
+    cls = get_origin(hint) or hint
+    if isinstance(cls, type) and issubclass(cls, option_base):
+        return cls
+    if cls in (Union, UnionType):
         for arg in get_args(hint):
-            if isinstance(arg, type) and issubclass(arg, option_base):
-                return arg
+            arg_cls = get_origin(arg) or arg
+            if isinstance(arg_cls, type) and issubclass(arg_cls, option_base):
+                return arg_cls
     return None
 
 
