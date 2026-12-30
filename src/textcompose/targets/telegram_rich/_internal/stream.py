@@ -1,24 +1,15 @@
 from typing import Any
 
-from aiogram.types import (
-    InputRichBlock,
-    InputRichBlockBlockQuotation,
-    InputRichBlockDetails,
-    InputRichBlockExpandableBlockQuotation,
-    InputRichBlockFooter,
-    InputRichBlockParagraph,
-    InputRichBlockPreformatted,
-    InputRichBlockPullQuotation,
-    InputRichBlockSectionHeading,
+from textcompose.targets.telegram_rich.types import (
     InputRichBlockUnion,
-    InputRichMessage,
+    InputRichMessageDict,
+    RichBlock,
     RichText,
-    RichTextBold,
-    RichTextCode,
-    RichTextCustomEmoji,
-    RichTextMathematicalExpression,
     RichTextUnion,
 )
+
+_FLATTEN_TEXT_BLOCKS = frozenset(("paragraph", "heading", "footer", "pullquote"))
+_FLATTEN_QUOTE_BLOCKS = frozenset(("blockquote", "expandable_blockquote"))
 
 
 def merge_adjacent_strings(parts: list[Any], sep: str = "") -> RichTextUnion | None:
@@ -49,33 +40,29 @@ def merge_adjacent_strings(parts: list[Any], sep: str = "") -> RichTextUnion | N
 
 
 def flatten_rich_blocks_to_inline(value: Any) -> RichTextUnion | None:
-    """Convert evaluated `InputRichBlock`s into an inline `RichTextUnion` stream separated by `'\\n'`."""
+    """Convert evaluated `RichBlock`s into an inline `RichTextUnion` stream separated by `'\\n'`."""
     if value is None:
         return None
     if isinstance(value, (str, RichText)):
         return value
+    if isinstance(value, dict) and not isinstance(value, RichBlock):
+        return value
     if isinstance(value, list):
-        if all(not isinstance(x, InputRichBlock) for x in value):
+        if all(not isinstance(x, RichBlock) for x in value):
             return merge_adjacent_strings(value)
         pieces = [p for x in value if (p := flatten_rich_blocks_to_inline(x)) is not None]
         return merge_adjacent_strings(pieces, sep="\n")
-    if isinstance(
-        value,
-        (
-            InputRichBlockParagraph,
-            InputRichBlockSectionHeading,
-            InputRichBlockFooter,
-            InputRichBlockPullQuotation,
-        ),
-    ):
-        return value.text
-    if isinstance(value, InputRichBlockPreformatted):
-        return RichTextCode(text=value.text)
-    if isinstance(value, (InputRichBlockBlockQuotation, InputRichBlockExpandableBlockQuotation)):
-        return flatten_rich_blocks_to_inline(value.blocks)
-    if isinstance(value, InputRichBlockDetails):
-        body = flatten_rich_blocks_to_inline(value.blocks)
-        return merge_adjacent_strings([RichTextBold(text=value.summary), body], sep="\n")
+    if isinstance(value, RichBlock):
+        btype = value.get("type")
+        if btype in _FLATTEN_TEXT_BLOCKS:
+            return value["text"]
+        if btype == "pre":
+            return {"type": "code", "text": value["text"]}
+        if btype in _FLATTEN_QUOTE_BLOCKS:
+            return flatten_rich_blocks_to_inline(value["blocks"])
+        if btype == "details":
+            body = flatten_rich_blocks_to_inline(value["blocks"])
+            return merge_adjacent_strings([{"type": "bold", "text": value["summary"]}, body], sep="\n")
     return str(value)
 
 
@@ -84,35 +71,38 @@ def rich_text_to_plain(text: RichTextUnion) -> str:
         return text
     if isinstance(text, list):
         return "".join(rich_text_to_plain(part) for part in text)
-    if isinstance(text, RichTextCustomEmoji):
-        return text.alternative_text
-    if isinstance(text, RichTextMathematicalExpression):
-        return text.expression
-    inner: RichTextUnion | None = getattr(text, "text", None)
-    return rich_text_to_plain(inner) if inner is not None else ""
+    if isinstance(text, dict):
+        rtype = text.get("type")
+        if rtype == "custom_emoji":
+            return str(text.get("alternative_text", ""))
+        if rtype == "mathematical_expression":
+            return str(text.get("expression", ""))
+        inner = text.get("text")
+        return rich_text_to_plain(inner) if inner is not None else ""
+    return ""
 
 
 def join_rich_blocks(blocks: list[Any]) -> list[InputRichBlockUnion] | None:
     out: list[InputRichBlockUnion] = []
     for blk in blocks:
         if isinstance(blk, list):
-            out.extend(item if isinstance(item, InputRichBlock) else InputRichBlockParagraph(text=item) for item in blk)
-        elif isinstance(blk, InputRichBlock):
+            out.extend(item if isinstance(item, RichBlock) else RichBlock(type="paragraph", text=item) for item in blk)
+        elif isinstance(blk, RichBlock):
             out.append(blk)
         else:
-            out.append(InputRichBlockParagraph(text=blk))
+            out.append(RichBlock(type="paragraph", text=blk))
     return out or None
 
 
-def pack_rich_root(value: Any) -> InputRichMessage:
+def pack_rich_root(value: Any) -> InputRichMessageDict:
     if value is None:
-        return InputRichMessage(blocks=[])
-    if isinstance(value, InputRichMessage):
+        return {"blocks": []}
+    if isinstance(value, dict) and not isinstance(value, (RichBlock, RichText)) and "blocks" in value:
         return value
     if isinstance(value, list):
-        if value and all(isinstance(x, InputRichBlock) for x in value):
-            return InputRichMessage(blocks=value)
-        return InputRichMessage(blocks=[InputRichBlockParagraph(text=value)])
-    if isinstance(value, InputRichBlock):
-        return InputRichMessage(blocks=[value])
-    return InputRichMessage(blocks=[InputRichBlockParagraph(text=value)])
+        if value and all(isinstance(x, RichBlock) for x in value):
+            return {"blocks": value}
+        return {"blocks": [RichBlock(type="paragraph", text=value)]}
+    if isinstance(value, RichBlock):
+        return {"blocks": [value]}
+    return {"blocks": [RichBlock(type="paragraph", text=value)]}

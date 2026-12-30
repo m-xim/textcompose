@@ -1,5 +1,4 @@
 import pytest
-from aiogram.types import InputRichBlockParagraph, RichTextBold, RichTextCode, RichTextUrl
 
 import textcompose as tc
 from textcompose.core.errors import ComposeError
@@ -22,20 +21,21 @@ def test_interpolated_markup_preserves_text_url_and_code(format, template):
     }
     node = format.parse_interpolated(template, values)
     result = tc.render(node, target=TelegramRich)
-    assert result.blocks == [
-        InputRichBlockParagraph(
-            text=[
-                RichTextBold(text=values["MARKERA123"]),
-                RichTextUrl(text="Link", url=values["MARKERB234"]),
-                RichTextCode(text=values["MARKERC345"]),
-            ]
-        )
+    assert result["blocks"] == [
+        {
+            "type": "paragraph",
+            "text": [
+                {"type": "bold", "text": values["MARKERA123"]},
+                {"type": "url", "text": "Link", "url": values["MARKERB234"]},
+                {"type": "code", "text": values["MARKERC345"]},
+            ],
+        }
     ]
 
 
 def test_markdown_interpolation_inside_spoiler_is_not_reparsed():
     node = TelegramMarkdownV2Format().parse_interpolated("||before MARKERA123||", {"MARKERA123": "*unsafe*||"})
-    result = tc.render(node, target=TelegramRich).model_dump(mode="json", exclude_none=True)
+    result = tc.render(node, target=TelegramRich)
     assert result["blocks"][0]["text"] == {"type": "spoiler", "text": "before *unsafe*||"}
 
 
@@ -69,9 +69,7 @@ def test_time_url_interpolation_does_not_create_query_parameters():
     from textcompose import nodes as n
 
     view = n.TelegramMarkdownV2(n.Format("![time](tg://time?unix={timestamp})"))
-    valid = tc.render(view, {"timestamp": "1"}, target=TelegramRich).model_dump(mode="json", exclude_none=True)
-    invalid = tc.render(view, {"timestamp": "1&format=t"}, target=TelegramRich).model_dump(
-        mode="json", exclude_none=True
-    )
+    valid = tc.render(view, {"timestamp": "1"}, target=TelegramRich)
+    invalid = tc.render(view, {"timestamp": "1&format=t"}, target=TelegramRich)
     assert valid["blocks"][0]["text"]["unix_time"] == 1
     assert invalid["blocks"][0]["text"] == "time"

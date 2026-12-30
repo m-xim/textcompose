@@ -1,5 +1,4 @@
 import pytest
-from aiogram.types import InputRichBlockParagraph, RichTextBold
 
 import textcompose as tc
 from textcompose import nodes as n
@@ -32,7 +31,7 @@ def test_markup_sources_preserve_text_parameters(parser, key, template, kind):
     data = {"name": "A <b>X</b> *Z* &"}
     translator = Translator()
     rich = tc.render(view, data, target=TelegramRich, i18n=translator)
-    assert rich.blocks == [InputRichBlockParagraph(text=["Hello ", RichTextBold(text=data["name"]), "!"])]
+    assert rich["blocks"] == [{"type": "paragraph", "text": ["Hello ", {"type": "bold", "text": data["name"]}, "!"]}]
     assert tc.render(view, data, target=t.Plain, i18n=translator) == "Hello A <b>X</b> *Z* &!"
     assert (
         tc.render(view, data, target=t.TelegramHTML, i18n=translator)
@@ -64,19 +63,18 @@ def test_parts_translator_keeps_original_selector_and_insertion_contexts():
                 ]
             return ["wrong branch"]
 
-    from aiogram.types import RichTextCode, RichTextUrl
-
     view = n.TelegramHTML(n.Tr("selected", locale="ru", role=tc.D.role, count=tc.D.count, url=tc.D.url, code=tc.D.code))
     data = {"role": "admin&<>*", "count": 2, "url": 'https://example.com/a?x=1&z=")*', "code": "x`<&*"}
     rich = tc.render(view, data, target=TelegramRich, translator=SelectingTranslator())
-    assert rich.blocks == [
-        InputRichBlockParagraph(
-            text=[
-                RichTextBold(text=data["role"]),
-                RichTextUrl(text="link", url=data["url"]),
-                RichTextCode(text=data["code"]),
-            ]
-        )
+    assert rich["blocks"] == [
+        {
+            "type": "paragraph",
+            "text": [
+                {"type": "bold", "text": data["role"]},
+                {"type": "url", "text": "link", "url": data["url"]},
+                {"type": "code", "text": data["code"]},
+            ],
+        }
     ]
 
 
@@ -104,10 +102,12 @@ def test_template_translator_supports_non_fluent_selectors_and_plain_tr():
     view = n.TelegramHTML(n.Tr("status", role=tc.D.role, message=tc.D.message))
     data = {"role": "admin&team", "message": "<b>literal</b> `*"}
     result = tc.render(view, data, target=TelegramRich, translator=translator)
-    from aiogram.types import RichTextCode
 
-    assert result.blocks == [
-        InputRichBlockParagraph(text=[RichTextBold(text=data["role"]), ": ", RichTextCode(text=data["message"])])
+    assert result["blocks"] == [
+        {
+            "type": "paragraph",
+            "text": [{"type": "bold", "text": data["role"]}, ": ", {"type": "code", "text": data["message"]}],
+        }
     ]
     plain = tc.render(n.Tr("status", role=tc.D.role, message=tc.D.message), data, translator=translator)
     assert plain == "<b>admin&team</b>: <code><b>literal</b> `*</code>"
@@ -157,6 +157,6 @@ def test_direct_markup_parts_iterable_works_without_translation():
     data = {"name": "</b><i>Ada</i>*"}
     assert tc.render(view, data, target=t.TelegramHTML) == "<b>&lt;/b&gt;&lt;i&gt;Ada&lt;/i&gt;*</b>"
     assert tc.render(view, data, target=t.TelegramMarkdownV2) == r"*</b\><i\>Ada</i\>\**"
-    assert tc.render(view, data, target=TelegramRich).blocks == [
-        InputRichBlockParagraph(text=RichTextBold(text=data["name"]))
+    assert tc.render(view, data, target=TelegramRich)["blocks"] == [
+        {"type": "paragraph", "text": {"type": "bold", "text": data["name"]}}
     ]

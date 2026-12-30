@@ -129,8 +129,6 @@ def test_custom_structured_target_packs_constant_body_per_frame() -> None:
 
 
 def test_telegram_rich_dispatch_keeps_node_and_subclass_precedence() -> None:
-    from aiogram.types import InputRichBlockParagraph
-
     from textcompose.targets.telegram_rich import TelegramRich
 
     class Badge(Node[Inline]):
@@ -149,8 +147,8 @@ def test_telegram_rich_dispatch_keeps_node_and_subclass_precedence() -> None:
 
     base = tc.render(Badge("ok"), target=TelegramRich)
     custom = tc.render(Badge("ok"), target=CustomRich)
-    assert base.blocks == [InputRichBlockParagraph(text="node:ok")]
-    assert custom.blocks == [InputRichBlockParagraph(text="target:ok")]
+    assert base["blocks"] == [{"type": "paragraph", "text": "node:ok"}]
+    assert custom["blocks"] == [{"type": "paragraph", "text": "target:ok"}]
 
 
 def test_wide_renderer_binds_slots_in_signature_order_with_current_context() -> None:

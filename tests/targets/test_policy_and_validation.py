@@ -3,7 +3,6 @@
 from dataclasses import replace
 
 import pytest
-from aiogram.types import InputRichBlockParagraph, RichTextCode
 
 from textcompose.api import render
 from textcompose.core.errors import LimitError, NestingError, ValidationError
@@ -48,16 +47,15 @@ def test_coerce_nesting_unwraps_disallowed_node():
     policy = replace(TELEGRAM_RICH_POLICY, nesting_mode="coerce")
     tree = Code(Bold("hello"), " ", Italic("world"))
     msg = render(tree, target=TelegramRich, policy=policy)
-    assert msg.blocks == [InputRichBlockParagraph(text=RichTextCode(text="hello world"))]
+    assert msg["blocks"] == [{"type": "paragraph", "text": {"type": "code", "text": "hello world"}}]
 
 
 def test_ignore_nesting_allows_disallowed_node():
     policy = replace(TELEGRAM_RICH_POLICY, nesting_mode="ignore")
     tree = Code(Bold("hello"))
     msg = render(tree, target=TelegramRich, policy=policy)
-    assert msg.blocks is not None
-    assert len(msg.blocks) == 1
-    assert isinstance(msg.blocks[0], InputRichBlockParagraph)
+    assert len(msg["blocks"]) == 1
+    assert msg["blocks"][0]["type"] == "paragraph"
 
 
 def test_limit_error_raised_and_has_metadata():
@@ -88,8 +86,7 @@ def test_caption_policy_and_custom_limit_override():
 def test_limit_mode_ignore_disables_checks():
     policy = replace(TELEGRAM_RICH_POLICY, limit_mode="ignore")
     msg = render(Paragraph("x" * 5000), target=TelegramRich, policy=policy)
-    assert msg.blocks is not None
-    assert len(msg.blocks) == 1
+    assert len(msg["blocks"]) == 1
 
 
 def test_default_policy_for_plain_has_no_restrictions():

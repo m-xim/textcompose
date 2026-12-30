@@ -11,7 +11,6 @@ from threading import Barrier
 from typing import TYPE_CHECKING, Any
 
 import pytest
-from aiogram import types
 
 from textcompose import D, L, compile
 from textcompose.api import Renderer
@@ -31,7 +30,7 @@ from textcompose.nodes.inline import TelegramHTML as TelegramHTMLNode
 from textcompose.targets.gfm import GitHubFlavoredMarkdown
 from textcompose.targets.plain import Plain
 from textcompose.targets.telegram.html import TelegramHTML
-from textcompose.targets.telegram_rich import TelegramRich
+from textcompose.targets.telegram_rich import RichBlock, TelegramRich
 
 if TYPE_CHECKING:
     type _RendererReturn = str
@@ -62,9 +61,8 @@ def test_compile_returns_typed_reusable_renderer_and_caches_on_node() -> None:
     rich_renderer = compile(doc, TelegramRich)
     assert rich_renderer.parse_mode is None
     msg = rich_renderer({"user": "Max", "score": 7})
-    assert isinstance(msg, types.InputRichMessage)
-    assert msg.blocks is not None
-    assert len(msg.blocks) == 2
+    assert isinstance(msg, dict)
+    assert len(msg["blocks"]) == 2
 
 
 def test_cached_renderer_and_node_are_collected_together() -> None:
@@ -376,7 +374,7 @@ def test_validation_and_errors_happen_at_compile_time_before_any_render() -> Non
 
     # 6. Incompatible `Native` model fails at `compile(...)`
     with pytest.raises(ComposeError, match="not compatible with format TelegramHTML"):
-        compile(_tc_Native(types.InputRichBlockDivider), TelegramHTML)
+        compile(_tc_Native(RichBlock, type="divider"), TelegramHTML)
 
     # 7. Unknown `@renders` slot parameter fails at `compile(...)`
     class BadFormat(Plain):
@@ -414,16 +412,23 @@ def test_inline_html_and_md_parsers_compile_once_for_static_strings() -> None:
     r = compile(view, TelegramRich)
     assert r.is_constant
     msg = r()
-    assert msg == types.InputRichMessage(
-        blocks=[
-            types.InputRichBlockParagraph(
-                text=types.RichTextBold(text=["Static & ", types.RichTextItalic(text="parsed")])
-            ),
-            types.InputRichBlockParagraph(
-                text=["Check ", types.RichTextBold(text="bold"), " and ", types.RichTextCode(text="code < 1")]
-            ),
+    assert msg == {
+        "blocks": [
+            {
+                "type": "paragraph",
+                "text": {"type": "bold", "text": ["Static & ", {"type": "italic", "text": "parsed"}]},
+            },
+            {
+                "type": "paragraph",
+                "text": [
+                    "Check ",
+                    {"type": "bold", "text": "bold"},
+                    " and ",
+                    {"type": "code", "text": "code < 1"},
+                ],
+            },
         ]
-    )
+    }
 
 
 def test_complex_dynamic_tree_renders_identically_after_compilation() -> None:
@@ -472,8 +477,7 @@ def test_complex_dynamic_tree_renders_identically_after_compilation() -> None:
     assert "Keyboard" in html2
 
     rich1 = r_rich(d1)
-    assert rich1.blocks is not None
-    assert len(rich1.blocks) == 3
+    assert len(rich1["blocks"]) == 3
 
 
 # --- Extensibility Tests: Writing Add-ons WITHOUT touching `Compiler`, AND WITH `Compiler.map` ---

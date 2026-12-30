@@ -1,5 +1,4 @@
 import pytest
-from aiogram import types
 
 from textcompose import D, render
 from textcompose.core.errors import ComposeError
@@ -26,35 +25,41 @@ def test_telegram_html_time_round_trips() -> None:
         "![tomorrow](tg://time?unix=1647531900&format=wDT)"
     )
     rich = render(node, {"html": source}, target=TelegramRich)
-    assert rich.blocks == [
-        types.InputRichBlockParagraph(
-            text=types.RichTextDateTime(text="tomorrow", unix_time=1647531900, date_time_format="wDT")
-        )
+    assert rich["blocks"] == [
+        {
+            "type": "paragraph",
+            "text": {"type": "date_time", "text": "tomorrow", "unix_time": 1647531900, "date_time_format": "wDT"},
+        }
     ]
     assert render(TelegramHTMLNode('<tg-time unix="invalid">fallback</tg-time>'), target=Plain) == "fallback"
 
 
 def test_telegram_html_time_preserves_empty_format() -> None:
     message = render(TelegramHTMLNode('<tg-time unix="123" format="">text</tg-time>'), target=TelegramRich)
-    assert message.blocks == [
-        types.InputRichBlockParagraph(text=types.RichTextDateTime(text="text", unix_time=123, date_time_format=""))
+    assert message["blocks"] == [
+        {
+            "type": "paragraph",
+            "text": {"type": "date_time", "text": "text", "unix_time": 123, "date_time_format": ""},
+        }
     ]
     no_format = render(TelegramHTMLNode('<tg-time unix="123">text</tg-time>'), target=TelegramRich)
-    assert no_format.blocks == message.blocks
+    assert no_format["blocks"] == message["blocks"]
 
 
 def test_telegram_html_reference_definition() -> None:
     message = render(TelegramHTMLNode('<tg-reference name="n">note</tg-reference>'), target=TelegramRich)
-    assert message.blocks == [types.InputRichBlockParagraph(text=types.RichTextReference(text="note", name="n"))]
+    assert message["blocks"] == [
+        {"type": "paragraph", "text": {"type": "reference", "text": "note", "name": "n"}}
+    ]
 
 
 def test_same_button_in_text_and_row_with_rich_options() -> None:
     button = Button("Search", opts=TelegramRich.button(switch_inline_query_current_chat="query"))
     inline = render(Paragraph("Go ", button), target=TelegramRich)
-    expected = types.RichMessageButton(text="Search", switch_inline_query_current_chat="query")
-    assert inline.blocks == [types.InputRichBlockParagraph(text=["Go ", types.RichTextButton(button=expected)])]
+    expected = {"text": "Search", "switch_inline_query_current_chat": "query"}
+    assert inline["blocks"] == [{"type": "paragraph", "text": ["Go ", {"type": "button", "button": expected}]}]
     row = render(Buttons(button), target=TelegramRich)
-    assert row.blocks == [types.InputRichBlockButtons(buttons=[expected])]
+    assert row["blocks"] == [{"type": "buttons", "buttons": [expected]}]
 
 
 @pytest.mark.parametrize(
@@ -80,10 +85,10 @@ def test_inline_button_falls_back_to_label_or_link(target) -> None:
 @pytest.mark.parametrize(
     "opts,field",
     [
-        (ButtonOpts(web_app=types.WebAppInfo(url="https://example.com")), "web_app"),
-        (ButtonOpts(login_url=types.LoginUrl(url="https://example.com")), "login_url"),
+        (ButtonOpts(web_app={"url": "https://example.com"}), "web_app"),
+        (ButtonOpts(login_url={"url": "https://example.com"}), "login_url"),
         (
-            ButtonOpts(switch_inline_query_chosen_chat=types.SwitchInlineQueryChosenChat(query="q")),
+            ButtonOpts(switch_inline_query_chosen_chat={"query": "q"}),
             "switch_inline_query_chosen_chat",
         ),
         (ButtonOpts(disabled=True), "disabled"),
@@ -91,26 +96,32 @@ def test_inline_button_falls_back_to_label_or_link(target) -> None:
 )
 def test_rich_button_actions(opts, field) -> None:
     message = render(Buttons(Button("Action") @ opts), target=TelegramRich)
-    assert message.blocks and isinstance(message.blocks[0], types.InputRichBlockButtons)
-    assert getattr(message.blocks[0].buttons[0], field) is not None
+    assert message["blocks"] and message["blocks"][0]["type"] == "buttons"
+    assert message["blocks"][0]["buttons"][0][field] is not None
 
 
 def test_table_style_and_cell_vertical_alignment() -> None:
     table = Table(Row(Cell("data", valign="bottom")), opts=TelegramRich.table(bordered=True))
     message = render(table, target=TelegramRich)
-    assert message.blocks == [
-        types.InputRichBlockTable(
-            cells=[
+    assert message["blocks"] == [
+        {
+            "type": "table",
+            "cells": [
                 [
-                    types.RichBlockTableCell(
-                        text="data", is_header=False, align="left", valign="bottom", colspan=1, rowspan=1
-                    )
+                    {
+                        "text": "data",
+                        "is_header": False,
+                        "align": "left",
+                        "valign": "bottom",
+                        "colspan": 1,
+                        "rowspan": 1,
+                    }
                 ]
             ],
-            is_bordered=True,
-            is_compact=False,
-            is_striped=False,
-        )
+            "is_bordered": True,
+            "is_compact": False,
+            "is_striped": False,
+        }
     ]
 
 
@@ -121,23 +132,24 @@ def test_ref_options_reuse_ref_node_for_both_reference_roles() -> None:
         Ref("anchor", name="n"),
     )
     rich = render(view, target=TelegramRich)
-    assert rich.blocks == [
-        types.InputRichBlockParagraph(
-            text=[
-                types.RichTextReference(text="note", name="n"),
-                types.RichTextReferenceLink(text="link", reference_name="n"),
-                types.RichTextAnchorLink(text="anchor", anchor_name="n"),
-            ]
-        )
+    assert rich["blocks"] == [
+        {
+            "type": "paragraph",
+            "text": [
+                {"type": "reference", "text": "note", "name": "n"},
+                {"type": "reference_link", "text": "link", "reference_name": "n"},
+                {"type": "anchor_link", "text": "anchor", "anchor_name": "n"},
+            ],
+        }
     ]
 
 
 def test_rich_message_options_belong_to_target() -> None:
     target = TelegramRich(is_rtl=True, skip_entity_detection=True)
     result = render(Paragraph("hello"), target=target)
-    assert result.is_rtl is True
-    assert result.skip_entity_detection is True
-    assert result.blocks == [types.InputRichBlockParagraph(text="hello")]
+    assert result.get("is_rtl") is True
+    assert result.get("skip_entity_detection") is True
+    assert result["blocks"] == [{"type": "paragraph", "text": "hello"}]
 
 
 def test_required_nodes_omit_empty_rich_content() -> None:
@@ -145,6 +157,6 @@ def test_required_nodes_omit_empty_rich_content() -> None:
 
     for node in (Paragraph(D.value), Heading(D.value), Footer(D.value), Math(D.value), Ref(D.value, name="ref")):
         view = render(node, {"value": None}, target=TelegramRich)
-        assert not view.blocks
+        assert not view["blocks"]
         view = render(node, {"value": ""}, target=TelegramRich)
-        assert not view.blocks
+        assert not view["blocks"]

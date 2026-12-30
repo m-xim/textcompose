@@ -1,9 +1,12 @@
 from dataclasses import dataclass
 
-from aiogram.types import LoginUrl, SwitchInlineQueryChosenChat, WebAppInfo
-
 from textcompose.core.node import Lazy, Option
 from textcompose.nodes.blocks import Button, Media, Table
+from textcompose.targets.telegram_rich.types import (
+    LoginUrlDict,
+    SwitchInlineQueryChosenChatDict,
+    WebAppInfoDict,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,8 +36,8 @@ class ButtonOpts(Option[Button]):
     copy_text: str | None = None
     switch_inline_query: str | None = None
     style: str | None = None
-    web_app: WebAppInfo | None = None
-    login_url: LoginUrl | None = None
+    web_app: WebAppInfoDict | None = None
+    login_url: LoginUrlDict | None = None
     switch_inline_query_current_chat: str | None = None
-    switch_inline_query_chosen_chat: SwitchInlineQueryChosenChat | None = None
+    switch_inline_query_chosen_chat: SwitchInlineQueryChosenChatDict | None = None
     disabled: bool = False

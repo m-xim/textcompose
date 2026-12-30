@@ -1,36 +1,6 @@
 from datetime import datetime
 from typing import Any
 
-from aiogram.types import (
-    InputRichBlockMathematicalExpression,
-    RichTextAnchorLink,
-    RichTextBankCardNumber,
-    RichTextBold,
-    RichTextBotCommand,
-    RichTextButton,
-    RichTextCashtag,
-    RichTextCode,
-    RichTextCustomEmoji,
-    RichTextDateTime,
-    RichTextEmailAddress,
-    RichTextHashtag,
-    RichTextItalic,
-    RichTextMarked,
-    RichTextMathematicalExpression,
-    RichTextMention,
-    RichTextPhoneNumber,
-    RichTextReference,
-    RichTextReferenceLink,
-    RichTextSpoiler,
-    RichTextStrikethrough,
-    RichTextSubscript,
-    RichTextSuperscript,
-    RichTextTonAddress,
-    RichTextUnderline,
-    RichTextUnion,
-    RichTextUrl,
-)
-
 from textcompose.core.compiler import Compiler
 from textcompose.core.errors import ComposeError
 from textcompose.core.node import Block
@@ -59,8 +29,28 @@ from textcompose.nodes.inline import (
     Underline,
 )
 from textcompose.targets.telegram_rich._internal.buttons import make_rich_button
-from textcompose.targets.telegram_rich._internal.stream import (
-    rich_text_to_plain,
+from textcompose.targets.telegram_rich._internal.stream import rich_text_to_plain
+from textcompose.targets.telegram_rich.types import (
+    RichBlock,
+    RichTextAnchorLinkDict,
+    RichTextBoldDict,
+    RichTextButtonDict,
+    RichTextCodeDict,
+    RichTextDateTimeDict,
+    RichTextEmailAddressDict,
+    RichTextItalicDict,
+    RichTextMarkedDict,
+    RichTextMathematicalExpressionDict,
+    RichTextPhoneNumberDict,
+    RichTextReferenceDict,
+    RichTextReferenceLinkDict,
+    RichTextSpoilerDict,
+    RichTextStrikethroughDict,
+    RichTextSubscriptDict,
+    RichTextSuperscriptDict,
+    RichTextUnderlineDict,
+    RichTextUnion,
+    RichTextUrlDict,
 )
 from textcompose.targets.text import format_time_fallback
 
@@ -87,117 +77,122 @@ class RichInlineRenders:
         value = opts.value
         match opts.kind:
             case EntityKind.HASHTAG:
-                return RichTextHashtag(text=content, hashtag=value)
+                return {"type": "hashtag", "text": content, "hashtag": value}
             case EntityKind.CASHTAG:
-                return RichTextCashtag(text=content, cashtag=value)
+                return {"type": "cashtag", "text": content, "cashtag": value}
             case EntityKind.BOT_COMMAND:
-                return RichTextBotCommand(text=content, bot_command=value)
+                return {"type": "bot_command", "text": content, "bot_command": value}
             case EntityKind.MENTION:
-                return RichTextMention(text=content, username=value)
+                return {"type": "mention", "text": content, "username": value}
             case EntityKind.URL:
-                return RichTextUrl(text=content, url=value)
+                return {"type": "url", "text": content, "url": value}
             case EntityKind.EMAIL:
-                return RichTextEmailAddress(text=content, email_address=value)
+                return {"type": "email_address", "text": content, "email_address": value}
             case EntityKind.PHONE:
-                return RichTextPhoneNumber(text=content, phone_number=value)
+                return {"type": "phone_number", "text": content, "phone_number": value}
             case EntityKind.BANK_CARD:
-                return RichTextBankCardNumber(text=content, bank_card_number=value)
+                return {"type": "bank_card_number", "text": content, "bank_card_number": value}
             case EntityKind.TON_ADDRESS:
-                return RichTextTonAddress(text=content, address=value)
+                return {"type": "ton_address", "text": content, "address": value}
         raise ComposeError(f"Unsupported entity kind: {opts.kind!r}")
 
     @renders(Button)
-    def render_button(self, text: RichTextUnion, url: str | None, node: Button) -> RichTextButton | None:
-        return RichTextButton(button=make_rich_button(text, url, node))
+    def render_button(self, text: RichTextUnion, url: str | None, node: Button) -> RichTextButtonDict | None:
+        return {"type": "button", "button": make_rich_button(text, url, node)}
 
     @renders(Bold)
-    def render_bold(self, content: RichTextUnion) -> RichTextBold | None:
-        return RichTextBold(text=content)
+    def render_bold(self, content: RichTextUnion) -> RichTextBoldDict | None:
+        return {"type": "bold", "text": content}
 
     @renders(Italic)
-    def render_italic(self, content: RichTextUnion) -> RichTextItalic | None:
-        return RichTextItalic(text=content)
+    def render_italic(self, content: RichTextUnion) -> RichTextItalicDict | None:
+        return {"type": "italic", "text": content}
 
     @renders(Underline)
-    def render_underline(self, content: RichTextUnion) -> RichTextUnderline | None:
-        return RichTextUnderline(text=content)
+    def render_underline(self, content: RichTextUnion) -> RichTextUnderlineDict | None:
+        return {"type": "underline", "text": content}
 
     @renders(Strike)
-    def render_strike(self, content: RichTextUnion) -> RichTextStrikethrough | None:
-        return RichTextStrikethrough(text=content)
+    def render_strike(self, content: RichTextUnion) -> RichTextStrikethroughDict | None:
+        return {"type": "strikethrough", "text": content}
 
     @renders(Spoiler)
-    def render_spoiler(self, content: RichTextUnion) -> RichTextSpoiler | None:
-        return RichTextSpoiler(text=content)
+    def render_spoiler(self, content: RichTextUnion) -> RichTextSpoilerDict | None:
+        return {"type": "spoiler", "text": content}
 
     @renders(Mark)
-    def render_mark(self, content: RichTextUnion) -> RichTextMarked | None:
-        return RichTextMarked(text=content)
+    def render_mark(self, content: RichTextUnion) -> RichTextMarkedDict | None:
+        return {"type": "marked", "text": content}
 
     @renders(Sub)
-    def render_sub(self, content: RichTextUnion) -> RichTextSubscript | None:
-        return RichTextSubscript(text=content)
+    def render_sub(self, content: RichTextUnion) -> RichTextSubscriptDict | None:
+        return {"type": "subscript", "text": content}
 
     @renders(Sup)
-    def render_sup(self, content: RichTextUnion) -> RichTextSuperscript | None:
-        return RichTextSuperscript(text=content)
+    def render_sup(self, content: RichTextUnion) -> RichTextSuperscriptDict | None:
+        return {"type": "superscript", "text": content}
 
     @renders(Code)
-    def render_code(self, content: RichTextUnion) -> RichTextCode | None:
-        return RichTextCode(text=content)
+    def render_code(self, content: RichTextUnion) -> RichTextCodeDict | None:
+        return {"type": "code", "text": content}
 
     @renders(Link)
     def render_link(
         self,
         content: RichTextUnion,
         url: str,
-    ) -> RichTextUrl | RichTextEmailAddress | RichTextPhoneNumber | RichTextAnchorLink | None:
+    ) -> RichTextUrlDict | RichTextEmailAddressDict | RichTextPhoneNumberDict | RichTextAnchorLinkDict | None:
         if url.startswith("mailto:"):
-            return RichTextEmailAddress(text=content, email_address=url.removeprefix("mailto:"))
+            return {"type": "email_address", "text": content, "email_address": url.removeprefix("mailto:")}
         if url.startswith("tel:"):
-            return RichTextPhoneNumber(text=content, phone_number=url.removeprefix("tel:"))
+            return {"type": "phone_number", "text": content, "phone_number": url.removeprefix("tel:")}
         if url.startswith("#"):
-            return RichTextAnchorLink(text=content, anchor_name=url.removeprefix("#"))
-        return RichTextUrl(text=content, url=url)
+            return {"type": "anchor_link", "text": content, "anchor_name": url.removeprefix("#")}
+        return {"type": "url", "text": content, "url": url}
 
     @renders(Mention)
     def render_mention(self, content: RichTextUnion, identifier: int | str | None) -> RichTextUnion | None:
         if identifier is None:
             return content
         if isinstance(identifier, str) and identifier.startswith("@"):
-            return RichTextUrl(text=content, url=f"https://t.me/{identifier.removeprefix('@')}")
-        return RichTextUrl(text=content, url=f"tg://user?id={int(identifier)}")
+            return {"type": "url", "text": content, "url": f"https://t.me/{identifier.removeprefix('@')}"}
+        return {"type": "url", "text": content, "url": f"tg://user?id={int(identifier)}"}
 
     @renders(Emoji)
     def render_emoji(self, fallback: RichTextUnion, identifier: str | None) -> RichTextUnion | None:
         if identifier is None:
             return fallback
-        return RichTextCustomEmoji(alternative_text=rich_text_to_plain(fallback), custom_emoji_id=identifier)
+        return {
+            "type": "custom_emoji",
+            "alternative_text": rich_text_to_plain(fallback),
+            "custom_emoji_id": identifier,
+        }
 
     @renders(Time)
-    def render_time(self, dt: datetime | int, fmt: str | None, text: RichTextUnion | None) -> RichTextDateTime:
+    def render_time(self, dt: datetime | int, fmt: str | None, text: RichTextUnion | None) -> RichTextDateTimeDict:
         unix_ts = dt if isinstance(dt, int) else int(dt.timestamp())
-        return RichTextDateTime(
-            unix_time=unix_ts,
-            date_time_format=fmt if fmt is not None else "dt",
-            text=text if text is not None else format_time_fallback(dt, fmt, None),
-        )
+        return {
+            "type": "date_time",
+            "unix_time": unix_ts,
+            "date_time_format": fmt if fmt is not None else "dt",
+            "text": text if text is not None else format_time_fallback(dt, fmt, None),
+        }
 
     @renders(Ref)
     def render_ref(
         self, content: RichTextUnion, name: str, opts: ReferenceOptions | None = None
-    ) -> RichTextAnchorLink | RichTextReference | RichTextReferenceLink | None:
+    ) -> RichTextAnchorLinkDict | RichTextReferenceDict | RichTextReferenceLinkDict | None:
         if opts and opts.kind == "definition":
-            return RichTextReference(text=content, name=name)
+            return {"type": "reference", "text": content, "name": name}
         if opts and opts.kind == "reference":
-            return RichTextReferenceLink(text=content, reference_name=name)
-        return RichTextAnchorLink(text=content, anchor_name=name)
+            return {"type": "reference_link", "text": content, "reference_name": name}
+        return {"type": "anchor_link", "text": content, "anchor_name": name}
 
     @renders(Math)
     def render_math(
         self, latex: RichTextUnion, node: Math[Any]
-    ) -> RichTextMathematicalExpression | InputRichBlockMathematicalExpression | None:
+    ) -> RichTextMathematicalExpressionDict | RichBlock | None:
         latex_str = latex if isinstance(latex, str) else str(latex)
         if node.effective_kind is Block:
-            return InputRichBlockMathematicalExpression(expression=latex_str)
-        return RichTextMathematicalExpression(expression=latex_str)
+            return RichBlock(type="mathematical_expression", expression=latex_str)
+        return {"type": "mathematical_expression", "expression": latex_str}

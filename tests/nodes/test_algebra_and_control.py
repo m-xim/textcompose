@@ -1,5 +1,4 @@
 import pytest
-from aiogram import types
 
 from textcompose import D, L, render
 from textcompose.core.node import Block, Inline
@@ -20,7 +19,7 @@ def test_group_inline_and_blocks():
     blocks = Group[Block](Paragraph("First"), Paragraph(D.value), Paragraph("Last"), when=D.visible)
     assert render(blocks, {"visible": True, "value": None}) == "First\n\nLast"
     rich = render(Doc(blocks), {"visible": True, "value": None}, target=TelegramRich)
-    assert rich.blocks == [types.InputRichBlockParagraph(text="First"), types.InputRichBlockParagraph(text="Last")]
+    assert rich["blocks"] == [{"type": "paragraph", "text": "First"}, {"type": "paragraph", "text": "Last"}]
     assert render(blocks, {"visible": False}) == ""
 
 
@@ -28,7 +27,7 @@ def test_group_block_separator_and_plain_child():
     group = Group(Paragraph("A"), D.missing, "B", sep="or")
     assert render(group, {}) == "A\n\nor\n\nB"
     rich = render(group, {}, target=TelegramRich)
-    assert rich.blocks == [types.InputRichBlockParagraph(text=s) for s in ("A", "or", "B")]
+    assert rich["blocks"] == [{"type": "paragraph", "text": s} for s in ("A", "or", "B")]
     assert render(Group(Paragraph("A"), "B", sep=Divider())) == "A\n\n---\n\nB"
     assert render(Group(Paragraph("A"), D.missing, sep="or"), {}) == "A"
 
@@ -117,9 +116,8 @@ def test_for_modes_nested_loops_and_limit_more() -> None:
     assert render(lines_for, data, target=TelegramHTML) == "1. <b>A</b>\n2. <b>B</b>\n<i>...and 2 more</i>"
 
     rich_out = render(lines_for, data, target=TelegramRich)
-    assert rich_out.blocks is not None
-    assert len(rich_out.blocks) == 1
-    assert isinstance(rich_out.blocks[0], types.InputRichBlockParagraph)
+    assert len(rich_out["blocks"]) == 1
+    assert rich_out["blocks"][0]["type"] == "paragraph"
 
     # 2. `mode="list"` -> structured List block
     list_for = For(D.items, mode="list", ordered=True)[Bold(L.item.name)]
@@ -145,13 +143,14 @@ def test_html_and_md_inline_parsers_across_formats() -> None:
     assert render(h, target=GitHubFlavoredMarkdown) == "Hello **world & *friends***"
     assert render(h, target=TelegramHTML) == "Hello <b>world &amp; <i>friends</i></b>"
     rich_h = render(h, target=TelegramRich)
-    assert rich_h == types.InputRichMessage(
-        blocks=[
-            types.InputRichBlockParagraph(
-                text=["Hello ", types.RichTextBold(text=["world & ", types.RichTextItalic(text="friends")])]
-            )
+    assert rich_h == {
+        "blocks": [
+            {
+                "type": "paragraph",
+                "text": ["Hello ", {"type": "bold", "text": ["world & ", {"type": "italic", "text": "friends"}]}],
+            }
         ]
-    )
+    }
 
     # Inline Markdown parser (`**`, `*`, `` ` ``, `~~`, `||`, `[]()`)
     m = Md("Check **bold**, *italic*, `x < y`, ~~old~~, ||secret||, and [docs](https://example.com)!")
@@ -159,27 +158,28 @@ def test_html_and_md_inline_parsers_across_formats() -> None:
         "Check <b>bold</b>, <i>italic</i>, <code>x &lt; y</code>, <s>old</s>, "
         '<tg-spoiler>secret</tg-spoiler>, and <a href="https://example.com">docs</a>!'
     )
-    assert render(m, target=TelegramRich) == types.InputRichMessage(
-        blocks=[
-            types.InputRichBlockParagraph(
-                text=[
+    assert render(m, target=TelegramRich) == {
+        "blocks": [
+            {
+                "type": "paragraph",
+                "text": [
                     "Check ",
-                    types.RichTextBold(text="bold"),
+                    {"type": "bold", "text": "bold"},
                     ", ",
-                    types.RichTextItalic(text="italic"),
+                    {"type": "italic", "text": "italic"},
                     ", ",
-                    types.RichTextCode(text="x < y"),
+                    {"type": "code", "text": "x < y"},
                     ", ",
-                    types.RichTextStrikethrough(text="old"),
+                    {"type": "strikethrough", "text": "old"},
                     ", ",
-                    types.RichTextSpoiler(text="secret"),
+                    {"type": "spoiler", "text": "secret"},
                     ", and ",
-                    types.RichTextUrl(text="docs", url="https://example.com"),
+                    {"type": "url", "text": "docs", "url": "https://example.com"},
                     "!",
-                ]
-            )
+                ],
+            }
         ]
-    )
+    }
 
 
 def test_tr_translation_and_empty_param_suppression() -> None:

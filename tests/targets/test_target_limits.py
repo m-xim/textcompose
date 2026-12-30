@@ -26,14 +26,13 @@ def test_rich_truncation_and_policy_validation_are_independent() -> None:
     doc = Doc(Paragraph("abcdef"), Paragraph("ghijkl"))
     target = TelegramRich(policy=replace(TELEGRAM_RICH_POLICY, max_blocks=1, max_chars=0))
     result = render(doc, target=target)
-    assert result.blocks is not None
-    assert len(result.blocks) == 1
+    assert len(result["blocks"]) == 1
 
     policy = replace(target.policy, limits=(make_max_length_limit(3),))
     with pytest.raises(LimitError):
         render(doc, target=target, policy=policy)
     ignored = render(doc, target=target, policy=replace(policy, limit_mode="ignore"))
-    assert ignored.blocks is not None and len(ignored.blocks) == 2
+    assert len(ignored["blocks"]) == 2
 
 
 def test_gfm_does_not_emit_telegram_specific_markup() -> None:
@@ -57,7 +56,7 @@ def test_target_policy_controls_nesting() -> None:
     with pytest.raises(NestingError):
         render(view, target=TelegramRich())
     relaxed = TelegramRich(policy=replace(TELEGRAM_RICH_POLICY, nesting_mode="ignore"))
-    assert render(view, target=relaxed).blocks
+    assert render(view, target=relaxed)["blocks"]
 
 
 def test_unsupported_text_block_limit_is_explicit() -> None:

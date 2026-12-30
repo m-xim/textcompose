@@ -105,7 +105,6 @@ def test_fluent_compile_plain_tr_escapes_while_markup_parses():
 
 def test_fluent_quote_markup_is_ready_for_multiple_targets():
     fc_bundle = pytest.importorskip("fluent_compiler.bundle")
-    from aiogram.types import InputRichBlockParagraph, RichTextBold
     from aiogram_i18n.cores.fluent_compile_core import FluentCompileCore
 
     import textcompose as tc
@@ -130,8 +129,8 @@ md = { $role ->
     for parser, key in ((n.TelegramHTML, "html"), (n.TelegramMarkdownV2, "md")):
         view = parser(n.Tr(key, role=tc.D.role, name=tc.D.name))
         assert tc.render(view, data, target=t.Plain, i18n=adapter) == data["name"]
-        assert tc.render(view, data, target=TelegramRich, i18n=adapter).blocks == [
-            InputRichBlockParagraph(text=RichTextBold(text=data["name"]))
+        assert tc.render(view, data, target=TelegramRich, i18n=adapter)["blocks"] == [
+            {"type": "paragraph", "text": {"type": "bold", "text": data["name"]}}
         ]
         assert tc.render(view, data, target=t.TelegramHTML, i18n=adapter) == "<b>&lt;Ada&gt;_*</b>"
         md = tc.render(view, data, target=t.TelegramMarkdownV2, i18n=adapter)
@@ -140,7 +139,6 @@ md = { $role ->
 
 def test_fluent_quote_keeps_markup_injection_as_text():
     fc_bundle = pytest.importorskip("fluent_compiler.bundle")
-    from aiogram.types import InputRichBlockParagraph, RichTextBold
     from aiogram_i18n.cores.fluent_compile_core import FluentCompileCore
 
     import textcompose as tc
@@ -160,14 +158,12 @@ def test_fluent_quote_keeps_markup_injection_as_text():
         "<b>&lt;/b&gt;&lt;i&gt;INJECT&lt;/i&gt;</b>"
     )
     assert tc.render(view, {"name": value}, target=t.TelegramMarkdownV2, i18n=adapter) == r"*</b\><i\>INJECT</i\>*"
-    assert tc.render(view, {"name": value}, target=TelegramRich, i18n=adapter).blocks == [
-        InputRichBlockParagraph(text=RichTextBold(text=value))
+    assert tc.render(view, {"name": value}, target=TelegramRich, i18n=adapter)["blocks"] == [
+        {"type": "paragraph", "text": {"type": "bold", "text": value}}
     ]
 
 
 def test_gettext_end_to_end_and_direct_tr():
-    from aiogram.types import InputRichBlockParagraph, RichTextUrl
-
     import textcompose as tc
     from textcompose import nodes as n
     from textcompose.targets.telegram_rich import TelegramRich
@@ -178,7 +174,9 @@ def test_gettext_end_to_end_and_direct_tr():
     data = {"url": 'https://example.com/a?x=1&z=")*', "name": "<Ada>*", "count": 42, "width": 4}
     view = n.TelegramHTML(n.Tr("hello", url=tc.D.url, name=tc.D.name, count=tc.D.count, width=tc.D.width))
     result = tc.render(view, data, target=TelegramRich, i18n=adapter)
-    assert result.blocks == [InputRichBlockParagraph(text=[RichTextUrl(text=data["name"], url=data["url"]), "   42"])]
+    assert result["blocks"] == [
+        {"type": "paragraph", "text": [{"type": "url", "text": data["name"], "url": data["url"]}, "   42"]}
+    ]
     plain = tc.render(
         n.Tr("hello", url=tc.D.url, name=tc.D.name, count=tc.D.count, width=tc.D.width), data, i18n=adapter
     )
@@ -187,7 +185,6 @@ def test_gettext_end_to_end_and_direct_tr():
 
 def test_fluent_runtime_quote_supports_parameterized_markup():
     fluent = pytest.importorskip("fluent.runtime")
-    from aiogram.types import InputRichBlockParagraph, RichTextBold
     from aiogram_i18n.cores.fluent_runtime_core import FluentRuntimeCore
 
     import textcompose as tc
@@ -205,14 +202,13 @@ def test_fluent_runtime_quote_supports_parameterized_markup():
     view = n.TelegramHTML(n.Tr("hello", name=tc.D.name))
     data = {"name": "<Alice>"}
     assert tc.render(view, data, target=t.TelegramHTML, i18n=adapter) == "<b>Hello, &lt;Alice&gt;</b>"
-    assert tc.render(view, data, target=TelegramRich, i18n=adapter).blocks == [
-        InputRichBlockParagraph(text=RichTextBold(text="Hello, <Alice>"))
+    assert tc.render(view, data, target=TelegramRich, i18n=adapter)["blocks"] == [
+        {"type": "paragraph", "text": {"type": "bold", "text": "Hello, <Alice>"}}
     ]
 
 
 def test_aiogram_jinja_autoescape_supports_html_markup():
     pytest.importorskip("jinja2")
-    from aiogram.types import InputRichBlockParagraph, RichTextBold
     from aiogram_i18n.cores.jinja2_core import Jinja2Core
 
     import textcompose as tc
@@ -226,14 +222,13 @@ def test_aiogram_jinja_autoescape_supports_html_markup():
     view = n.TelegramHTML(n.Tr("hello", name=tc.D.name))
     data = {"name": "<Ada>*"}
     assert tc.render(view, data, target=t.TelegramHTML, i18n=adapter) == "Hello, <b>&lt;Ada&gt;*</b>!"
-    assert tc.render(view, data, target=TelegramRich, i18n=adapter).blocks == [
-        InputRichBlockParagraph(text=["Hello, ", RichTextBold(text="<Ada>*"), "!"])
+    assert tc.render(view, data, target=TelegramRich, i18n=adapter)["blocks"] == [
+        {"type": "paragraph", "text": ["Hello, ", {"type": "bold", "text": "<Ada>*"}, "!"]}
     ]
 
 
 def test_fluent_numeric_selectors_are_preserved_while_number_is_rendered():
     fc_bundle = pytest.importorskip("fluent_compiler.bundle")
-    from aiogram.types import InputRichBlockParagraph, RichTextBold
     from aiogram_i18n.cores.fluent_compile_core import FluentCompileCore
 
     import textcompose as tc
@@ -249,4 +244,6 @@ def test_fluent_numeric_selectors_are_preserved_while_number_is_rendered():
     view = n.TelegramHTML(n.Tr("number", count=tc.D.count))
     for number, label in ((1, "One "), (2, "Many ")):
         result = tc.render(view, {"count": number}, target=TelegramRich, i18n=make_adapter(core))
-        assert result.blocks == [InputRichBlockParagraph(text=[label, RichTextBold(text=str(number))])]
+        assert result["blocks"] == [
+            {"type": "paragraph", "text": [label, {"type": "bold", "text": str(number)}]}
+        ]

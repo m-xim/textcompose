@@ -2,20 +2,6 @@ from datetime import datetime
 from pathlib import PurePosixPath
 from typing import Any, Literal
 
-from aiogram.types import (
-    InputRichBlock,
-    InputRichBlockDivider,
-    InputRichBlockParagraph,
-    InputRichBlockUnion,
-    InputRichMessage,
-    LoginUrl,
-    RichText,
-    RichTextDateTime,
-    RichTextUnion,
-    SwitchInlineQueryChosenChat,
-    WebAppInfo,
-)
-
 from textcompose.core.errors import LimitError
 from textcompose.core.format import Target
 from textcompose.core.node import Kind, Lazy, Node
@@ -39,14 +25,25 @@ from textcompose.targets.telegram_rich.budget import (
 )
 from textcompose.targets.telegram_rich.extensions import ButtonOpts, MediaOpts, TableOpts
 from textcompose.targets.telegram_rich.policy import TELEGRAM_RICH_POLICY
+from textcompose.targets.telegram_rich.types import (
+    InputRichBlockUnion,
+    InputRichMessageDict,
+    LoginUrlDict,
+    RichBlock,
+    RichText,
+    RichTextDateTimeDict,
+    RichTextUnion,
+    SwitchInlineQueryChosenChatDict,
+    WebAppInfoDict,
+)
 
 
-class TelegramRich(RichInlineRenders, RichBlockRenders, RichStructuredRenders, Target[InputRichMessage]):
-    """Structured Telegram Rich Messages format (`InputRichMessage` with Bot API 10.1–10.5 blocks)."""
+class TelegramRich(RichInlineRenders, RichBlockRenders, RichStructuredRenders, Target[InputRichMessageDict]):
+    """Structured Telegram Rich Messages format (`InputRichMessageDict` matching Bot API 10.1–10.5)."""
 
     parse_mode = None
     auto_divider_before_footer = True
-    native_types = (InputRichBlock, RichText)
+    native_types = (RichBlock, RichText)
     default_policy = TELEGRAM_RICH_POLICY
 
     def __init__(
@@ -80,50 +77,55 @@ class TelegramRich(RichInlineRenders, RichBlockRenders, RichStructuredRenders, T
     def join_blocks(self, blocks: list[Any]) -> list[InputRichBlockUnion] | None:
         return join_rich_blocks(blocks)
 
-    def wrap_auto_paragraph(self, inline_value: Any) -> InputRichBlock:
-        if isinstance(inline_value, InputRichBlock):
+    def wrap_auto_paragraph(self, inline_value: Any) -> RichBlock:
+        if isinstance(inline_value, RichBlock):
             return inline_value
-        return InputRichBlockParagraph(text=inline_value)
+        return RichBlock(type="paragraph", text=inline_value)
 
-    def render_divider_block(self, node: Node[Any], *, inside_quote: bool = False) -> InputRichBlock:
+    def render_divider_block(self, node: Node[Any], *, inside_quote: bool = False) -> RichBlock:
         if inside_quote:
-            return InputRichBlockParagraph(text="———")
-        return InputRichBlockDivider()
+            return RichBlock(type="paragraph", text="———")
+        return RichBlock(type="divider")
 
     def lower_block_to_inline(self, block_output: Any) -> RichTextUnion | None:
         return flatten_rich_blocks_to_inline(block_output)
 
-    def pack_root(self, value: Any, root_kind: type[Kind] | None, frame: Frame) -> InputRichMessage:
+    def pack_root(self, value: Any, root_kind: type[Kind] | None, frame: Frame) -> InputRichMessageDict:
         message = pack_rich_root(value)
-        updates: dict[str, bool] = {}
+        if self.is_rtl is None and self.skip_entity_detection is None:
+            return message
+        out: InputRichMessageDict = {"blocks": message["blocks"]}
         if self.is_rtl is not None:
-            updates["is_rtl"] = self.is_rtl
+            out["is_rtl"] = self.is_rtl
         if self.skip_entity_detection is not None:
-            updates["skip_entity_detection"] = self.skip_entity_detection
-        return message.model_copy(update=updates) if updates else message
+            out["skip_entity_detection"] = self.skip_entity_detection
+        return out
 
     _frame_independent_pack_root = pack_root
 
-    def apply_limits(self, result: InputRichMessage, policy: Policy) -> InputRichMessage:
-        if policy.limit_mode == "ignore":
+    def apply_limits(self, result: InputRichMessageDict, policy: Policy) -> InputRichMessageDict:
+        if policy.limit_mode == "ignore" or (not policy.max_blocks and not policy.max_chars):
             return result
 
-        def check(message: InputRichMessage) -> None:
-            for name, actual, limit in (
-                ("max_blocks", count_rich_message_blocks(message), policy.max_blocks),
-                ("max_chars", count_rich_message_chars(message), policy.max_chars),
-            ):
-                if limit and actual > limit:
-                    raise LimitError(name, actual, limit)
+        max_blocks = policy.max_blocks
+        max_chars = policy.max_chars
 
-        if policy.limit_mode == "truncate" and (policy.max_blocks or policy.max_chars):
+        def check(message: InputRichMessageDict) -> None:
+            if max_blocks:
+                actual_blocks = count_rich_message_blocks(message)
+                if actual_blocks > max_blocks:
+                    raise LimitError("max_blocks", actual_blocks, max_blocks)
+            if max_chars:
+                actual_chars = count_rich_message_chars(message)
+                if actual_chars > max_chars:
+                    raise LimitError("max_chars", actual_chars, max_chars)
+
+        if policy.limit_mode == "truncate":
             try:
                 check(result)
             except LimitError:
-                blocks = enforce_rich_budget(
-                    result.blocks or [], max_blocks=policy.max_blocks, max_chars=policy.max_chars
-                )
-                result = result.model_copy(update={"blocks": blocks})
+                blocks = enforce_rich_budget(result.get("blocks") or [], max_blocks=max_blocks, max_chars=max_chars)
+                result = {**result, "blocks": blocks}
         check(result)
         return result
 
@@ -131,10 +133,8 @@ class TelegramRich(RichInlineRenders, RichBlockRenders, RichStructuredRenders, T
 
     # --- Built-in Data Rules ---
     @renders(datetime)
-    def render_datetime_data(self, dt: datetime) -> RichTextDateTime:
+    def render_datetime_data(self, dt: datetime) -> RichTextDateTimeDict:
         return self.render_time(dt, None, None)
-
-    # --- Inline Semantic Nodes ---
 
     # --- Typed Target Option Factories ---
     @staticmethod
@@ -154,10 +154,10 @@ class TelegramRich(RichInlineRenders, RichBlockRenders, RichStructuredRenders, T
         copy_text: str | None = None,
         switch_inline_query: str | None = None,
         style: str | None = None,
-        web_app: WebAppInfo | None = None,
-        login_url: LoginUrl | None = None,
+        web_app: WebAppInfoDict | None = None,
+        login_url: LoginUrlDict | None = None,
         switch_inline_query_current_chat: str | None = None,
-        switch_inline_query_chosen_chat: SwitchInlineQueryChosenChat | None = None,
+        switch_inline_query_chosen_chat: SwitchInlineQueryChosenChatDict | None = None,
         disabled: bool = False,
     ) -> ButtonOpts:
         return ButtonOpts(

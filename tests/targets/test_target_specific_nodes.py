@@ -1,7 +1,6 @@
 """Shared nodes remain usable across targets with different capabilities."""
 
 import pytest
-from aiogram import types
 
 from textcompose import D, render
 from textcompose.core.registry import renders
@@ -37,7 +36,7 @@ def test_mention_and_emoji_without_platform_identifiers() -> None:
     for target in (Plain, GitHubFlavoredMarkdown, TelegramHTML, TelegramMarkdownV2):
         assert render(view, target=target) == "Alice ⭐"
     rich = render(view, target=TelegramRich)
-    assert rich.blocks == [types.InputRichBlockParagraph(text="Alice ⭐")]
+    assert rich["blocks"] == [{"type": "paragraph", "text": "Alice ⭐"}]
 
 
 def test_media_detection_depends_on_target_and_explicit_kind_wins() -> None:
@@ -45,9 +44,9 @@ def test_media_detection_depends_on_target_and_explicit_kind_wins() -> None:
     data = {"source": "https://example.com/sound.opus?token=1"}
     assert render(view, data, target=Plain) == "[audio: https://example.com/sound.opus?token=1]"
     rich = render(view, data, target=TelegramRich)
-    assert rich.blocks and isinstance(rich.blocks[0], types.InputRichBlockVoiceNote)
+    assert rich["blocks"] and rich["blocks"][0]["type"] == "voice_note"
     explicit = render(Media("sound.opus", kind="audio"), target=TelegramRich)
-    assert explicit.blocks and isinstance(explicit.blocks[0], types.InputRichBlockAudio)
+    assert explicit["blocks"] and explicit["blocks"][0]["type"] == "audio"
 
 
 def test_unused_media_attributes_are_not_evaluated() -> None:
@@ -65,7 +64,7 @@ def test_telegram_rich_subclass_can_override_grouped_handlers() -> None:
             return f"[{content}]"
 
     result = render(Paragraph(Bold("hello")), target=CustomRich)
-    assert result.blocks == [types.InputRichBlockParagraph(text="[hello]")]
+    assert result["blocks"] == [{"type": "paragraph", "text": "[hello]"}]
 
 
 def test_telegram_html_input_is_converted_to_shared_nodes() -> None:
@@ -80,6 +79,4 @@ def test_telegram_button_row_limit_belongs_to_target() -> None:
     view = Buttons(*(Button(str(i), url="https://example.com") for i in range(9)))
     assert view.per_row is None
     rich = render(view, target=TelegramRich)
-    assert rich.blocks and [
-        len(block.buttons) for block in rich.blocks if isinstance(block, types.InputRichBlockButtons)
-    ] == [8, 1]
+    assert [len(block["buttons"]) for block in rich["blocks"] if block["type"] == "buttons"] == [8, 1]
