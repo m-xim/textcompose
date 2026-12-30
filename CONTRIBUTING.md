@@ -49,7 +49,7 @@ The library lives in `src/textcompose`:
 - `core/` — node schemas, registries, policies, compiler, and runtime evaluation
 - `nodes/` — built-in block, inline, loop, and control nodes (`nodes/aliases.py` provides short names)
 - `targets/` — output formats (`Plain`, `TelegramHTML`, `TelegramMarkdownV2`, `TelegramRich`, `GFM`)
-- `integrations/` — optional framework adapters (`aiogram-dialog`, `maxo`, `sulguk`)
+- `integrations/` — [optional framework adapters and Jinja support](docs/targets-and-integrations.md#install-optional-integrations)
 - `api.py` & `ext.py` — public rendering entry points and extension authoring API
 
 Tests are organized by subsystem under `tests/`.
