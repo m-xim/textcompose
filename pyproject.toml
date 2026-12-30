@@ -49,6 +49,9 @@ aiogram = [
 aiogram-dialog = [
   "aiogram-dialog>=2.4,<3",
 ]
+aiogram-i18n = [
+  "aiogram-i18n>=1.5,<2",
+]
 jinja = [
   "jinja2>=3.1,<4",
 ]
@@ -65,12 +68,13 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+  "aiogram-i18n[compiler,runtime]>=1.5,<2",
   "coverage>=7.13,<8",
   "hypothesis>=6.179,<7",
   "pytest>=9.2,<10",
   "pytest-randomly>=4.0,<6",
   "pytest-timeout>=2.4,<3",
-  "textcompose[aiogram,aiogram-dialog,jinja,maxo,sulguk]",
+  "textcompose[aiogram,aiogram-dialog,aiogram-i18n,jinja,maxo,sulguk]",
 ]
 lint = [
   "ruff>=0.17,<1",

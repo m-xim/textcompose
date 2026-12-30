@@ -1,3 +1,4 @@
+import re
 from functools import lru_cache
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
@@ -7,6 +8,7 @@ import html5lib
 from markdown_it import MarkdownIt
 from markdown_it.rules_inline.state_inline import StateInline
 
+from textcompose.core.errors import ComposeError
 from textcompose.core.node import Content, Inline, Node
 from textcompose.nodes.inline.elements import (
     Bold,
@@ -77,32 +79,85 @@ def parse_telegram_tag(tag: str, attrs: dict[str, str], children: list[Content[I
     return None
 
 
-def parse_telegram_html(source: str) -> Node[Inline]:
+class _Interpolations:
+    """Replace opaque markers only after markup structure has been parsed."""
+
+    def __init__(self, source: str, values: dict[str, str]) -> None:
+        if any(not key.isascii() or not key.isalnum() for key in values):
+            raise ComposeError("Interpolation markers must contain only ASCII letters and digits")
+        self.values = values
+        self.expected = {key: source.count(key) for key in values}
+        self.seen = dict.fromkeys(values, 0)
+        self.pattern = (
+            re.compile("|".join(re.escape(key) for key in sorted(values, key=len, reverse=True))) if values else None
+        )
+
+    def contains(self, value: str) -> bool:
+        return bool(self.pattern and self.pattern.search(value))
+
+    def replace(self, value: str) -> str:
+        if self.pattern is None:
+            return value
+
+        def substitute(match: re.Match[str]) -> str:
+            marker = match.group()
+            self.seen[marker] += 1
+            return self.values[marker]
+
+        return self.pattern.sub(substitute, value)
+
+    def finish(self) -> None:
+        if self.seen != self.expected:
+            raise ComposeError("Interpolation in this markup position is not supported")
+
+
+def parse_telegram_html(source: str, *, interpolations: dict[str, str] | None = None) -> Node[Inline]:
+    substitutions = _Interpolations(source, interpolations) if interpolations else None
     fragment = html5lib.parseFragment(source, treebuilder="etree", namespaceHTMLElements=False)
     parts: list[Content[Inline]] = []
     if fragment.text:
-        parts.append(fragment.text)
+        parts.append(substitutions.replace(fragment.text) if substitutions else fragment.text)
     for element in fragment:
-        parts.extend(html_element_parts(element))
+        parts.extend(html_element_parts(element, substitutions))
         if element.tail:
-            parts.append(element.tail)
+            parts.append(substitutions.replace(element.tail) if substitutions else element.tail)
+    if substitutions:
+        substitutions.finish()
     return Text(*parts)
 
 
-def html_element_parts(element: Element[str]) -> list[Content[Inline]]:
+def html_element_parts(element: Element[str], substitutions: _Interpolations | None = None) -> list[Content[Inline]]:
     if not isinstance(element.tag, str):
         return []
     tag = element.tag.lower()
+    if substitutions and any(key.lower() in tag for key in substitutions.values):
+        raise ComposeError("Interpolation in HTML tag names is not supported")
     if tag == "br":
         return ["\n"]
     nested: list[Content[Inline]] = []
     if element.text:
-        nested.append(element.text)
+        nested.append(substitutions.replace(element.text) if substitutions else element.text)
     for child in element:
-        nested.extend(html_element_parts(child))
+        nested.extend(html_element_parts(child, substitutions))
         if child.tail:
-            nested.append(child.tail)
-    built = wrap_html_tag(tag, dict(element.attrib), nested)
+            nested.append(substitutions.replace(child.tail) if substitutions else child.tail)
+    attrs = dict(element.attrib)
+    if substitutions:
+        allowed = {
+            "a": {"href"},
+            "tg-emoji": {"emoji-id"},
+            "tg-time": {"unix", "format"},
+            "tg-reference": {"name"},
+            "span": {"class"},
+        }
+        for key, value in attrs.items():
+            if any(marker.lower() in key.lower() for marker in substitutions.values):
+                raise ComposeError("Interpolation in HTML attribute names is not supported")
+            if substitutions.contains(value):
+                if key not in allowed.get(tag, set()):
+                    raise ComposeError(f"Interpolation in HTML attribute {key!r} is not supported")
+                attrs[key] = substitutions.replace(value)
+    built = wrap_html_tag(tag, attrs, nested)
     return [built] if built is not None else []
 
 
@@ -130,15 +185,25 @@ def markdown_parser(telegram_v2: bool = False) -> MarkdownIt:
     return parser
 
 
-def parse_inline_md(source: str) -> Node[Inline]:
-    return parse_inline_markdown(source, telegram_v2=False)
+def parse_inline_md(source: str, *, interpolations: dict[str, str] | None = None) -> Node[Inline]:
+    substitutions = _Interpolations(source, interpolations) if interpolations else None
+    result = parse_inline_markdown(source, telegram_v2=False, substitutions=substitutions)
+    if substitutions:
+        substitutions.finish()
+    return result
 
 
-def parse_telegram_markdown_v2(source: str) -> Node[Inline]:
-    return parse_inline_markdown(source, telegram_v2=True)
+def parse_telegram_markdown_v2(source: str, *, interpolations: dict[str, str] | None = None) -> Node[Inline]:
+    substitutions = _Interpolations(source, interpolations) if interpolations else None
+    result = parse_inline_markdown(source, telegram_v2=True, substitutions=substitutions)
+    if substitutions:
+        substitutions.finish()
+    return result
 
 
-def parse_inline_markdown(source: str, *, telegram_v2: bool) -> Node[Inline]:
+def parse_inline_markdown(
+    source: str, *, telegram_v2: bool, substitutions: _Interpolations | None = None
+) -> Node[Inline]:
     if telegram_v2:
         source = source.replace("\r", "")
     parser = markdown_parser(telegram_v2)
@@ -152,7 +217,14 @@ def parse_inline_markdown(source: str, *, telegram_v2: bool) -> Node[Inline]:
 
     for token in inline_tokens:
         if token.nesting == 1:
-            stack.append((token.tag, dict(token.attrs or {}), []))
+            attrs = dict(token.attrs or {})
+            if substitutions:
+                for key, value in attrs.items():
+                    if isinstance(value, str) and substitutions.contains(value):
+                        if token.tag != "a" or key != "href":
+                            raise ComposeError(f"Interpolation in Markdown attribute {key!r} is not supported")
+                        attrs[key] = substitutions.replace(value)
+            stack.append((token.tag, attrs, []))
         elif token.nesting == -1:
             if not stack:
                 continue
@@ -171,31 +243,47 @@ def parse_inline_markdown(source: str, *, telegram_v2: bool) -> Node[Inline]:
             else:
                 append(Text(*nested))
         elif token.type == "text":
-            append(token.content)
+            append(substitutions.replace(token.content) if substitutions else token.content)
         elif token.type == "code_inline":
-            append(Code(token.content))
+            append(Code(substitutions.replace(token.content) if substitutions else token.content))
         elif token.type == "spoiler":
-            append(Spoiler(parse_inline_markdown(token.content, telegram_v2=telegram_v2)))
+            append(Spoiler(parse_inline_markdown(token.content, telegram_v2=telegram_v2, substitutions=substitutions)))
         elif telegram_v2 and token.type == "image":
             attrs = dict(token.attrs or {})
             src = attrs.get("src", "")
+            interpolated_src = substitutions is not None and isinstance(src, str) and substitutions.contains(src)
             if isinstance(src, str) and src.startswith("tg://emoji?id="):
+                identifier = src.removeprefix("tg://emoji?id=")
+                if substitutions:
+                    identifier = substitutions.replace(identifier)
                 append(
                     Emoji(
-                        parse_inline_markdown(token.content, telegram_v2=True),
-                        identifier=src.removeprefix("tg://emoji?id="),
+                        parse_inline_markdown(token.content, telegram_v2=True, substitutions=substitutions),
+                        identifier=identifier,
                     )
                 )
             elif isinstance(src, str) and src.startswith("tg://time?"):
                 params = parse_qs(urlsplit(src).query)
                 timestamp = params.get("unix", [""])[0]
+                fmt = params.get("format", [None])[0]
+                if substitutions:
+                    timestamp = substitutions.replace(timestamp)
+                    if fmt is not None:
+                        fmt = substitutions.replace(fmt)
                 if timestamp.isdecimal():
-                    fmt = params.get("format", [None])[0]
-                    append(Time(int(timestamp), fmt=fmt, text=parse_inline_markdown(token.content, telegram_v2=True)))
+                    append(
+                        Time(
+                            int(timestamp),
+                            fmt=fmt,
+                            text=parse_inline_markdown(token.content, telegram_v2=True, substitutions=substitutions),
+                        )
+                    )
                 else:
-                    append(token.content)
+                    append(substitutions.replace(token.content) if substitutions else token.content)
             else:
-                append(token.content)
+                if interpolated_src:
+                    raise ComposeError("Interpolation in unsupported Markdown image destinations is not supported")
+                append(substitutions.replace(token.content) if substitutions else token.content)
         elif token.type in ("softbreak", "hardbreak"):
             append("\n")
 

@@ -26,7 +26,7 @@ Install optional features with extras:
 uv add "textcompose[aiogram,jinja] @ git+https://github.com/m-xim/textcompose@v2"
 ```
 
-Extras: `aiogram` (Telegram formats and Rich), `aiogram-dialog`, `jinja`, `maxo`, `sulguk`.
+Extras: `aiogram` (Telegram formats and Rich), `aiogram-dialog`, `aiogram-i18n`, `jinja`, `maxo`, `sulguk`.
 Requires Python 3.14+.
 
 ## ⚡ First message
@@ -47,6 +47,23 @@ print(tc.render(view, data, target=t.TelegramHTML))
 ```
 
 `tc.D` creates a data lookup. It supports mapping keys and object attributes. Nodes describe content; the target controls escaping, formatting, and output type.
+
+## Short node names
+
+Full node names are available from `textcompose.nodes`. For shorter names, import the centralized aliases module:
+
+```python
+from textcompose.nodes import aliases as a
+
+view = a.Doc(
+    a.P("Hello, ", a.Bld(tc.D.name)),
+    a.Tr("notice"),
+)
+```
+
+Aliases cover nodes from the `blocks`, `inline`, and `control` modules. Examples: `P` → `Paragraph`, `Bld` → `Bold`, `Mkd` → `Md`, `TMV2` → `TelegramMarkdownV2`, `THtml` → `TelegramHTML`, `Cond` → `If`, and `Loop` → `For`. Use `a.` qualification to avoid collisions between short names; for example, `a.C` is the inline `Code` node, while `tc.C` is the render environment filter.
+
+Every public node already has a short alias. `node.as_(target)` is for rendering a subtree in another string target; it does not parse markup.
 
 ## 🧱 Compose content
 
@@ -216,21 +233,63 @@ Attach `MediaOpts` or `ButtonOpts` from `textcompose.targets.telegram_rich.exten
 
 Dialog adapters render strings, not Telegram Rich. Pass framework services through the render environment; `tc.C.env` exposes those values to filters.
 
-`n.Tr` accepts aiogram-i18n's `I18nContext` directly because it provides `get(key, **params)`. Fluent translations can contain Telegram MarkdownV2 markup; wrap the translation in `n.TelegramMarkdownV2` to parse that markup into TextCompose formatting nodes. The same view can then render to MarkdownV2 text or Telegram Rich objects:
+`n.Tr` accepts aiogram-i18n's `I18nContext` directly because it provides `get(key, **params)`.
 
-```ftl
-notice = Check **{ $name }** before continuing.
-```
+Markup parsers can also take `Tr` or `Format` as a source:
 
 ```python
-view = n.TelegramMarkdownV2(n.Tr("notice", name=tc.D.name))
-
-# In an aiogram handler receiving `i18n: I18nContext`:
-rich_message = tc.render(view, {"name": "Ada"}, target=TelegramRich, i18n=i18n)
-await bot.send_rich_message(chat_id=message.chat.id, rich_message=rich_message)
+view = n.TelegramHTML(n.Tr("welcome", name=tc.D.name))
+view = n.TelegramMarkdownV2(n.Format("Hello, *{name}*!"))
 ```
 
-`TelegramRich` represents the marked text as a bold rich-text object, so no Markdown escape characters reach the sent message. For string output, render with `TelegramMarkdownV2` target and set the matching Telegram parse mode.
+Template text supplies markup. For a rendered-string backend, escape dynamic values in the template before they are joined with markup. TextCompose parses that completed string into nodes; targets then serialize the parsed structure. Interpolation into markup syntax such as HTML tag or attribute names is unsupported. `Tr` markup sources do not accept node-valued parameters.
+
+URL interpolation preserves the supplied characters; it does not percent-encode URL components. Build URLs with `urllib.parse.urlencode` or another URL builder before passing the complete URL as a parameter.
+
+For example, with `welcome = Hello, <b>{ QUOTE($name, parse_mode: "HTML") }</b>!` in FTL, a name of `<Ada>` renders as `Hello, <b>&lt;Ada&gt;</b>!` with `t.TelegramHTML`. With `TelegramRich`, it becomes a paragraph containing `"Hello, "`, `RichTextBold(text="<Ada>")`, and `"!"`.
+
+String targets return final, escaped Telegram text. Pass the rendered string directly to Telegram with the matching parse mode; do not apply `QUOTE`, `html.quote`, or another Markdown escape afterward:
+
+```python
+html_text = tc.render(view, data, target=t.TelegramHTML, i18n=i18n)
+await message.answer(html_text, parse_mode="HTML")
+
+markdown_v2_text = tc.render(md_view, data, target=t.TelegramMarkdownV2, i18n=i18n)
+await message.answer(markdown_v2_text, parse_mode="MarkdownV2")
+```
+
+`TelegramRich` returns structured rich-text objects rather than a string; pass those to Telegram's rich-message method.
+
+For `aiogram-i18n` Fluent cores, use the built-in `QUOTE` function in FTL for every dynamic text value inside markup:
+
+```ftl
+welcome = Hello, <b>{ QUOTE($name, parse_mode: "HTML") }</b>!
+welcome-md = Hello, **{ QUOTE($name, parse_mode: "Markdown") }**!
+status = { $role ->
+    [admin] <b>{ QUOTE($name, parse_mode: "HTML") }</b>
+   *[other] Hello, { QUOTE($name, parse_mode: "HTML") }
+    }
+```
+
+Fluent selectors still receive original parameter values; `QUOTE` runs only in the selected output pattern. aiogram-i18n registers `QUOTE` by default when text decorations are enabled (`use_td=True`). If disabled, add `td.functions` from `aiogram_i18n.utils.text_decorator` to the Fluent core's `functions` mapping. Use `"HTML"` for HTML and `"Markdown"` for Markdown escaping; aiogram-i18n's `QUOTE` accepts these decoration names (Telegram's Markdown decoration escapes the MarkdownV2 reserved characters too). Every interpolation in markup needs the appropriate quoting function: unquoted values are treated as template markup and can alter the parsed structure. `QUOTE` is for text content; URL attributes or code need context-appropriate escaping.
+
+Fluent Compile and Runtime both return ordinary completed strings, which TextCompose parses. Jinja2Core's HTML autoescape protects `{{ name }}` in HTML templates; do not also apply its `quote` filter to the same value, or it will be escaped twice. GNU gettext has no built-in `QUOTE`; its source template is formatted by TextCompose while preserving interpolation boundaries. Other backends can expose `get_markup_parts` when they need TextCompose to keep values separate until the markup parser identifies text, URL, and code contexts.
+
+For a backend that selects a Python format string, `TemplateMarkupTranslator` provides an adapter:
+
+```python
+from textcompose.ext import TemplateMarkupTranslator
+
+def lookup(key, locale, **params):
+    return "<b>{name}</b>" if params["role"] == "admin" else "{name}"
+
+translator = TemplateMarkupTranslator(lookup)
+view = n.TelegramHTML(n.Tr("greeting", name=tc.D.name, role=tc.D.role))
+message = tc.render(view, {"name": "<Ada>", "role": "admin"}, target=t.TelegramHTML, i18n=translator)
+# <b>&lt;Ada&gt;</b>
+```
+
+An opaque translator providing only `get()` may return a complete markup string, including rendered parameters. TextCompose parses the string it receives; it cannot infer which substrings came from parameters. Such a backend must escape values in its own template system before returning the string. Custom markup formats implement `MarkupFormat.parse_interpolated` to interpret a string and any separately preserved values in their own syntax.
 
 ## 🧩 Extend TextCompose
 
