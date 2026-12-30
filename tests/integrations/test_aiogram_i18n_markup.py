@@ -244,6 +244,4 @@ def test_fluent_numeric_selectors_are_preserved_while_number_is_rendered():
     view = n.TelegramHTML(n.Tr("number", count=tc.D.count))
     for number, label in ((1, "One "), (2, "Many ")):
         result = tc.render(view, {"count": number}, target=TelegramRich, i18n=make_adapter(core))
-        assert result["blocks"] == [
-            {"type": "paragraph", "text": [label, {"type": "bold", "text": str(number)}]}
-        ]
+        assert result["blocks"] == [{"type": "paragraph", "text": [label, {"type": "bold", "text": str(number)}]}]

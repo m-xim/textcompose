@@ -1,3 +1,5 @@
+from typing import Any, cast
+
 import pytest
 
 pytest.importorskip("aiogram")
@@ -21,7 +23,8 @@ def test_to_aiogram_rich_message_fast_and_validated_produce_identical_wire_paylo
         n.Media("placeholder.jpg", kind="photo", caption="Attachment"),
     )
     payload = tc.render(view, {"name": "Ada"}, target=TelegramRich(is_rtl=True))
-    payload["blocks"][2]["photo"]["media"] = file
+    media_block = cast("dict[str, Any]", payload["blocks"][2])
+    cast("dict[str, Any]", media_block["photo"])["media"] = file
 
     fast = to_aiogram_rich_message(payload)
     validated = to_aiogram_rich_message(payload, validate=True)

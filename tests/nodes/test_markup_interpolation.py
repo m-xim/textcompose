@@ -1,3 +1,5 @@
+from typing import Any, cast
+
 import pytest
 
 import textcompose as tc
@@ -20,7 +22,7 @@ def test_interpolated_markup_preserves_text_url_and_code(format, template):
         "MARKERC345": "a`*<&",
     }
     node = format.parse_interpolated(template, values)
-    result = tc.render(node, target=TelegramRich)
+    result = cast("dict[str, Any]", tc.render(node, target=TelegramRich))
     assert result["blocks"] == [
         {
             "type": "paragraph",
@@ -35,7 +37,7 @@ def test_interpolated_markup_preserves_text_url_and_code(format, template):
 
 def test_markdown_interpolation_inside_spoiler_is_not_reparsed():
     node = TelegramMarkdownV2Format().parse_interpolated("||before MARKERA123||", {"MARKERA123": "*unsafe*||"})
-    result = tc.render(node, target=TelegramRich)
+    result = cast("dict[str, Any]", tc.render(node, target=TelegramRich))
     assert result["blocks"][0]["text"] == {"type": "spoiler", "text": "before *unsafe*||"}
 
 
@@ -69,7 +71,7 @@ def test_time_url_interpolation_does_not_create_query_parameters():
     from textcompose import nodes as n
 
     view = n.TelegramMarkdownV2(n.Format("![time](tg://time?unix={timestamp})"))
-    valid = tc.render(view, {"timestamp": "1"}, target=TelegramRich)
-    invalid = tc.render(view, {"timestamp": "1&format=t"}, target=TelegramRich)
+    valid = cast("dict[str, Any]", tc.render(view, {"timestamp": "1"}, target=TelegramRich))
+    invalid = cast("dict[str, Any]", tc.render(view, {"timestamp": "1&format=t"}, target=TelegramRich))
     assert valid["blocks"][0]["text"]["unix_time"] == 1
     assert invalid["blocks"][0]["text"] == "time"

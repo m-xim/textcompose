@@ -247,13 +247,17 @@ def count_rich_block_chars(blk: Any) -> int:
         return total
     if btype in _GALLERY_BLOCK_TYPES:
         caption = blk.get("caption")
-        total = count_rich_text_chars(caption.get("text")) + count_rich_text_chars(caption.get("credit")) if caption else 0
+        total = (
+            count_rich_text_chars(caption.get("text")) + count_rich_text_chars(caption.get("credit")) if caption else 0
+        )
         for child in blk.get("blocks", ()):
             total += count_rich_block_chars(child)
         return total
     if btype in _MEDIA_BLOCK_TYPES:
         caption = blk.get("caption")
-        return count_rich_text_chars(caption.get("text")) + count_rich_text_chars(caption.get("credit")) if caption else 0
+        return (
+            count_rich_text_chars(caption.get("text")) + count_rich_text_chars(caption.get("credit")) if caption else 0
+        )
     return 0
 
 

@@ -1,3 +1,5 @@
+from typing import Any, cast
+
 import pytest
 
 from textcompose import Policy, render
@@ -55,12 +57,10 @@ def test_nested_media_container_obeys_both_limits(container_type: str) -> None:
         caption={"text": "abcdefgh"},
     )
     block = RichBlock(type=container_type, blocks=[photo, photo], caption={"text": "caption"})
-    result = TelegramRich().apply_limits(
-        {"blocks": [block]}, Policy(max_chars=3, max_blocks=2, limit_mode="truncate")
-    )
+    result = TelegramRich().apply_limits({"blocks": [block]}, Policy(max_chars=3, max_blocks=2, limit_mode="truncate"))
     assert count_rich_message_blocks(result) <= 2
     assert count_rich_message_chars(result) <= 3
-    outer = result["blocks"][0]
+    outer = cast("dict[str, Any]", result["blocks"][0])
     assert outer["type"] == container_type
     inner = outer["blocks"][0]
     assert inner["type"] == "photo"

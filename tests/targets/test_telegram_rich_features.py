@@ -48,9 +48,7 @@ def test_telegram_html_time_preserves_empty_format() -> None:
 
 def test_telegram_html_reference_definition() -> None:
     message = render(TelegramHTMLNode('<tg-reference name="n">note</tg-reference>'), target=TelegramRich)
-    assert message["blocks"] == [
-        {"type": "paragraph", "text": {"type": "reference", "text": "note", "name": "n"}}
-    ]
+    assert message["blocks"] == [{"type": "paragraph", "text": {"type": "reference", "text": "note", "name": "n"}}]
 
 
 def test_same_button_in_text_and_row_with_rich_options() -> None:
