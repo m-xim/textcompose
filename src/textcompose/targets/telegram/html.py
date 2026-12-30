@@ -34,8 +34,9 @@ from textcompose.nodes.inline import (
     Time,
     Underline,
 )
+from textcompose.targets._internal.truncation import truncate_html
 from textcompose.targets.html import element, escape_attribute, escape_text, fragment
-from textcompose.targets.telegram import _shared
+from textcompose.targets.telegram import _dom, _shared
 from textcompose.targets.text import (
     TextFormat,
     format_time_fallback,
@@ -61,14 +62,10 @@ class TelegramHTML(TextFormat):
         return escape_attribute(text) if self._escape_enabled else text
 
     def truncate_result(self, result: str, max_chars: int) -> str:
-        from textcompose.targets._internal.truncation import truncate_html
-
         return truncate_html(result, max_chars, escape_text)
 
     def compile_static_root(self, root: Any, policy: Policy) -> str | None:
         if type(self) is TelegramHTML and policy is DEFAULT_POLICY and not policy.disallowed_inside:
-            from textcompose.targets.telegram import _dom
-
             return _dom.compile_literal_html(self, root)
         return None
 

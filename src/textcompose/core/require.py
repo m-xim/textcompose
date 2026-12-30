@@ -4,6 +4,8 @@ from typing import Any
 
 from magic_filter import MagicFilter
 
+from textcompose.core.runtime.frame import ComposeFilter, Frame
+
 
 def _not_none(value: Any) -> bool:
     return value is not None
@@ -20,8 +22,6 @@ class Require:
         if pred is None:
             check: Callable[[Any], bool] = _not_none
         elif isinstance(pred, MagicFilter):
-            from textcompose.core.runtime.frame import ComposeFilter, Frame
-
             resolve = pred.resolve
             if isinstance(pred, ComposeFilter):
                 check = lambda value, _r=resolve, _f=Frame: bool(_r(_f(data=value)))

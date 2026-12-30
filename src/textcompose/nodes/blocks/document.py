@@ -3,11 +3,23 @@ from typing import TYPE_CHECKING, Annotated, Any, Final, Self
 
 from textcompose.core.errors import ComposeError
 from textcompose.core.format import Target
-from textcompose.core.node import Block, BlockContent, Container, Content, Inline, Kind, Lazy, Node, clone_node
+from textcompose.core.node import (
+    Block,
+    BlockContent,
+    Container,
+    Content,
+    Inline,
+    Kind,
+    Lazy,
+    Node,
+    NodeOpts,
+    clone_node,
+)
 from textcompose.core.registry import renders
 from textcompose.core.require import Require
 from textcompose.core.runtime.block_stream import DividerMark, FooterMark
 from textcompose.core.runtime.frame import NONE_CONST, Const, Fn, Frame
+from textcompose.nodes.inline import Bold
 
 if TYPE_CHECKING:
     from textcompose.core.compiler import Compiler
@@ -20,8 +32,9 @@ class Doc(Container[Block, Block | Inline]):
         self,
         *children: BlockContent,
         when: Lazy[bool] | None = None,
+        opts: NodeOpts[Self] = None,
     ) -> None:
-        super().__init__(when=when)
+        super().__init__(when=when, opts=opts)
         self.children: Final = children
 
 
@@ -42,8 +55,9 @@ class Section[K: Kind = Block](Container[K, Block | Inline], dual_kind=True):
         open: Lazy[bool | None] = None,
         level: Lazy[int] = 2,
         when: Lazy[bool] | None = None,
+        opts: NodeOpts[Self] = None,
     ) -> None:
-        super().__init__(when=when)
+        super().__init__(when=when, opts=opts)
         self.children: Final = children
         self.title: Final = title
         self.open: Final = open
@@ -70,9 +84,6 @@ class Section[K: Kind = Block](Container[K, Block | Inline], dual_kind=True):
         if is_inline:
             if self.title is None:
                 return body_fn
-            # The inline package imports block nodes, so resolve Bold after initialization.
-            from textcompose.nodes.inline import Bold
-
             bold_title_fn = sub_c.compile_node(Bold(self.title))
             sep = sub_c.fmt.escape("\n")
             join_inline = sub_c.fmt.join_inline
@@ -100,8 +111,13 @@ class Section[K: Kind = Block](Container[K, Block | Inline], dual_kind=True):
 class Paragraph(Node[Block]):
     """Standard rich-text paragraph."""
 
-    def __init__(self, *content: Annotated[Content[Inline], Require()], when: Lazy[bool] | None = None) -> None:
-        super().__init__(when=when)
+    def __init__(
+        self,
+        *content: Annotated[Content[Inline], Require()],
+        when: Lazy[bool] | None = None,
+        opts: NodeOpts[Self] = None,
+    ) -> None:
+        super().__init__(when=when, opts=opts)
         self.content: Final = content
 
 
@@ -113,8 +129,9 @@ class Heading(Node[Block]):
         *content: Annotated[Content[Inline], Require()],
         level: Lazy[int] = 1,
         when: Lazy[bool] | None = None,
+        opts: NodeOpts[Self] = None,
     ) -> None:
-        super().__init__(when=when)
+        super().__init__(when=when, opts=opts)
         self.content: Final = content
         self.level: Final = level
 
@@ -165,8 +182,13 @@ class Divider(Node[Block]):
 class Footer(Node[Block]):
     """Document footer block (receives an automatic `Divider` above it in rich formats)."""
 
-    def __init__(self, *content: Annotated[Content[Inline], Require()], when: Lazy[bool] | None = None) -> None:
-        super().__init__(when=when)
+    def __init__(
+        self,
+        *content: Annotated[Content[Inline], Require()],
+        when: Lazy[bool] | None = None,
+        opts: NodeOpts[Self] = None,
+    ) -> None:
+        super().__init__(when=when, opts=opts)
         self.content: Final = content
 
     def compile(self, compiler: Compiler, required_slots: dict[str, Fn] | None = None) -> Fn:

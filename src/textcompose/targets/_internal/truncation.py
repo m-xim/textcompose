@@ -8,6 +8,13 @@ from collections.abc import Callable
 from copy import deepcopy
 
 from lxml import html
+from markdown_it import MarkdownIt
+
+from textcompose.core.compiler import Compiler
+from textcompose.core.runtime.frame import EMPTY_FRAME
+from textcompose.nodes.inline._internal.parsing import parse_telegram_markdown_v2
+from textcompose.targets.html import serialize
+from textcompose.targets.plain import Plain
 
 
 def html_text(markup: str) -> str:
@@ -16,8 +23,6 @@ def html_text(markup: str) -> str:
 
 def truncate_html(markup: str, max_chars: int, escape: Callable[[str], str]) -> str:
     """Keep whole HTML elements where the serialized budget permits it."""
-    from textcompose.targets.html import serialize
-
     root = html.fragment_fromstring(markup, create_parent="tc-fragment")
     visible = root.text_content()
 
@@ -71,14 +76,7 @@ def truncate_html(markup: str, max_chars: int, escape: Callable[[str], str]) -> 
 def markdown_text(markup: str, *, telegram: bool = False) -> str:
     if telegram:
         # Reuse the same Telegram inline parser as the public markup node.
-        from textcompose.core.compiler import Compiler
-        from textcompose.core.runtime.frame import EMPTY_FRAME
-        from textcompose.nodes.inline._internal.parsing import parse_telegram_markdown_v2
-        from textcompose.targets.plain import Plain
-
         return Compiler(Plain()).compile_root(parse_telegram_markdown_v2(markup))(EMPTY_FRAME)
-
-    from markdown_it import MarkdownIt
 
     return html_text(MarkdownIt("commonmark").enable("table").render(markup)).rstrip("\n")
 

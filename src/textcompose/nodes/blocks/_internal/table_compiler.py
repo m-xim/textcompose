@@ -1,12 +1,16 @@
+from typing import TYPE_CHECKING
+
 from textcompose.core.compiler import Compiler
 from textcompose.core.errors import ComposeError
 from textcompose.core.node import Inline
 from textcompose.core.runtime.frame import EMPTY_FRAME, NONE_CONST, Const, Fn, Frame
-from textcompose.nodes.blocks._internal.table_types import RenderedCell
-from textcompose.nodes.blocks.tables import Align, Cell, Row, Table, VerticalAlign
+from textcompose.nodes.blocks._internal.table_types import Align, RenderedCell, VerticalAlign
+
+if TYPE_CHECKING:
+    from textcompose.nodes.blocks.tables import Cell, Row, Table
 
 
-def compile_table(self: Table, compiler: Compiler) -> Fn:
+def compile_table(self: Table, compiler: Compiler, *, row_cls: type[Row], cell_cls: type[Cell]) -> Fn:
     col_aligns = self.align or ()
     all_const = True
 
@@ -25,7 +29,7 @@ def compile_table(self: Table, compiler: Compiler) -> Fn:
     row_specs: list[tuple[Fn | None, tuple[CellSpec, ...]]] = []
 
     for row_item in self.children:
-        if isinstance(row_item, Row):
+        if isinstance(row_item, row_cls):
             r_when = compiler.compile_raw(row_item.when) if row_item.when is not None else None
             if isinstance(r_when, Const) and not bool(r_when.value):
                 continue
@@ -46,7 +50,7 @@ def compile_table(self: Table, compiler: Compiler) -> Fn:
         compiled_cells: list[CellSpec] = []
         for c_idx, cell_item in enumerate(raw_cells):
             default_align = col_aligns[c_idx] if c_idx < len(col_aligns) else None
-            if isinstance(cell_item, Cell):
+            if isinstance(cell_item, cell_cls):
                 c_when = compiler.compile_raw(cell_item.when) if cell_item.when is not None else None
                 if isinstance(c_when, Const) and not bool(c_when.value):
                     continue

@@ -4,6 +4,7 @@ from textcompose.core.errors import ComposeError
 from textcompose.core.node import Block, BlockContent, Container, Content, Inline, Lazy, Node
 from textcompose.core.require import Require
 from textcompose.core.runtime.frame import NONE_CONST, Fn, Frame
+from textcompose.nodes.inline import Code
 
 if TYPE_CHECKING:
     from textcompose.core.compiler import Compiler
@@ -114,9 +115,6 @@ class CodeBlock(Node[Block]):
         code_fn = compiler.transform(required_slots["code"], str)
 
         if compiler.inline_mode:
-            # The inline package imports block nodes, so resolve Code after initialization.
-            from textcompose.nodes.inline import Code
-
             escaped_code = compiler.bind_text_formatter(code_fn, expected_kind=Inline, apply_rules=False)
             return compiler.compile_renders(Code("x"), {"content": escaped_code})
 

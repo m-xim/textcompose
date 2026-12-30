@@ -1,8 +1,9 @@
-from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Final, Literal
+from typing import TYPE_CHECKING, Any, Final, Self
 
-from textcompose.core.node import Block, Container, Content, Inline, Kind, Lazy, Node, Option
+from textcompose.core.node import Block, Container, Content, Inline, Kind, Lazy, Node, NodeOpts
 from textcompose.core.runtime.frame import Fn
+from textcompose.nodes.blocks._internal.table_compiler import compile_table
+from textcompose.nodes.blocks._internal.table_types import Align, VerticalAlign
 
 if TYPE_CHECKING:
     from textcompose.core.compiler import Compiler
@@ -14,10 +15,6 @@ class TableRowKind(Kind):
 
 class TableCellKind(Kind):
     """Kind for `Cell` inside `Row`."""
-
-
-type Align = Literal["left", "center", "right"]
-type VerticalAlign = Literal["top", "middle", "bottom"]
 
 
 class Cell(Node[TableCellKind]):
@@ -66,24 +63,13 @@ class Table(Container[Block, Any]):
         align: tuple[Align, ...] | list[Align] | None = None,
         caption: Content[Inline] = None,
         when: Lazy[bool] | None = None,
+        opts: NodeOpts[Self] = None,
     ) -> None:
-        super().__init__(when=when)
+        super().__init__(when=when, opts=opts)
         self.children: Final = children
         self.headers: Final = tuple(headers) if headers is not None else None
         self.align: Final = tuple(align) if align is not None else None
         self.caption: Final = caption
 
     def compile(self, compiler: Compiler, required_slots: dict[str, Fn] | None = None) -> Fn:
-        # The table compiler imports Table's row and cell types, so load it after this module is initialized.
-        from textcompose.nodes.blocks._internal.table_compiler import compile_table
-
-        return compile_table(self, compiler)
-
-
-@dataclass(frozen=True, slots=True)
-class TableStyle(Option[Table]):
-    """Optional table presentation hints interpreted by each target."""
-
-    compact: bool = False
-    striped: bool = False
-    bordered: bool = False
+        return compile_table(self, compiler, row_cls=Row, cell_cls=Cell)

@@ -1,4 +1,5 @@
 from datetime import datetime
+from string import punctuation
 from typing import Any
 
 from html_to_markdown import ConversionOptions
@@ -47,6 +48,7 @@ from textcompose.nodes.inline import (
 from textcompose.targets._internal.gfm_fragment import element, join, text_content
 from textcompose.targets._internal.gfm_fragment import text as dom_text
 from textcompose.targets._internal.markdown import convert_to_gfm
+from textcompose.targets._internal.truncation import markdown_text, truncate_escaped
 from textcompose.targets.html import clean_text, serialize
 from textcompose.targets.text import TextFormat, format_time_fallback
 
@@ -76,10 +78,6 @@ class GitHubFlavoredMarkdown(TextFormat):
         return clean_text(text)
 
     def truncate_result(self, result: str, max_chars: int) -> str:
-        from string import punctuation
-
-        from textcompose.targets._internal.truncation import markdown_text, truncate_escaped
-
         # Backslash-escape ASCII punctuation so no new Markdown syntax is created.
         return truncate_escaped(
             markdown_text(result), max_chars, lambda char: "\\" + char if char in punctuation else char

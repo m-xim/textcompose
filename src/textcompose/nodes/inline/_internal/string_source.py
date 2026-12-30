@@ -1,3 +1,4 @@
+import re
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
@@ -28,7 +29,6 @@ class InterpolatedString:
 def split_interpolated(result: InterpolatedString) -> Iterable[MarkupPart]:
     if not result.values:
         return (result.text,) if result.text else ()
-    import re
 
     pattern = re.compile("|".join(re.escape(token) for token in result.values))
     pieces: list[MarkupPart] = []

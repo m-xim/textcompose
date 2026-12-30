@@ -34,11 +34,13 @@ from textcompose.nodes.inline import (
     Time,
     Underline,
 )
+from textcompose.targets._internal.truncation import markdown_text, truncate_escaped
 from textcompose.targets.telegram import _shared
 from textcompose.targets.text import (
     TextFormat,
     format_time_fallback,
     render_gfm_table,
+    render_text_list,
 )
 
 if TYPE_CHECKING:
@@ -85,8 +87,6 @@ class TelegramMarkdownV2(TextFormat):
         return link[3:-1]
 
     def truncate_result(self, result: str, max_chars: int) -> str:
-        from textcompose.targets._internal.truncation import markdown_text, truncate_escaped
-
         return truncate_escaped(markdown_text(result, telegram=True), max_chars, get_markdown_decoration().quote)
 
     def render_divider_block(self, node: Node[Any], *, inside_quote: bool = False) -> str:
@@ -152,9 +152,6 @@ class TelegramMarkdownV2(TextFormat):
     def render_time(self, dt: datetime | int, fmt: str | None, text: str | None) -> str:
         visible = text or self.escape(format_time_fallback(dt, fmt, None))
         unix_time = dt if isinstance(dt, int) else int(dt.timestamp())
-        params = {"unix": unix_time}
-        if fmt:
-            params["format"] = fmt
         return get_markdown_decoration().date_time(visible, unix_time, fmt)
 
     render_ref = _shared.render_ref
@@ -188,23 +185,15 @@ class TelegramMarkdownV2(TextFormat):
         return f"{format_decoration('bold', title, '*')}\n\n{children}" if title else children
 
     @renders(List)
-    def render_list(self, children: list[tuple[str, bool | None]], ordered: bool, start: int) -> str:
-        decoration = get_markdown_decoration()
-        bodies = []
-        for body, checked in children:
-            if checked is None:
-                bodies.append(body)
-                continue
-            checkbox = decoration.quote("[x]" if checked else "[ ]")
-            bodies.append(f"{checkbox} {body}")
-        if ordered and start == 1:
-            lines = [f"{decoration.quote(f'{index}.')} {body}" for index, body in enumerate(bodies, 1)]
-            return "\n".join(lines)
-        rows = []
-        for index, body in enumerate(bodies):
-            marker = f"{start + index}." if ordered else "•"
-            rows.append(f"{decoration.quote(marker)} {body}")
-        return "\n".join(rows)
+    def render_list(self, children: list[tuple[str, bool | None]], ordered: bool, style: str, start: int) -> str:
+        return render_text_list(
+            children,
+            ordered=ordered,
+            style=style,
+            start=start,
+            bullet="•",
+            escape_marker=get_markdown_decoration().quote,
+        )
 
     @renders(Quote)
     def render_quote(self, children: str, expandable: bool, credit: str | None) -> str:

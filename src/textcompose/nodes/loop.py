@@ -4,6 +4,8 @@ from typing import TYPE_CHECKING, Any, Final, Literal, Self
 from textcompose.core.errors import ComposeError
 from textcompose.core.node import Block, Content, Inline, Lazy, Node, clone_node
 from textcompose.core.runtime.frame import Const, Fn, Frame
+from textcompose.nodes.blocks.document import Paragraph
+from textcompose.nodes.blocks.lists import List as ListBlock
 
 if TYPE_CHECKING:
     from textcompose.core.compiler import Compiler
@@ -96,14 +98,8 @@ class For(Node[Block], dual_kind=True):
                         rendered_lines.append(m_out)
                 return join_inline(rendered_lines, line_sep) if rendered_lines else None
 
-            if is_inline:
-                out_fn = render_lines
-            else:
-                # Block exports import this module through the nodes package, so resolve wrappers at compile time.
-                from textcompose.nodes.blocks import Paragraph
-
-                # Bind the paragraph renderer once, including its format-specific options.
-                out_fn = compiler.compile_renders(Paragraph("x"), {"content": render_lines})
+            # Bind the paragraph renderer once, including its format-specific options.
+            out_fn = render_lines if is_inline else compiler.compile_renders(Paragraph("x"), {"content": render_lines})
 
             inputs = [items_fn, line_body_fn]
             if limit_fn is not None:
@@ -113,9 +109,6 @@ class For(Node[Block], dual_kind=True):
             return out_fn
 
         if self.mode == "list":
-            # Resolve the wrapper after node modules are initialized to avoid a package import cycle.
-            from textcompose.nodes.blocks import List as ListBlock
-
             item_body_fn = compiler.compile_block_seq(self.children, expected_kind=Block)
             wrap_para = compiler.fmt.wrap_auto_paragraph
             list_dummy = ListBlock(ordered=self.ordered)
