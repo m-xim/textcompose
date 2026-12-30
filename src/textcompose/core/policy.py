@@ -99,7 +99,7 @@ class Policy:
     ) -> Fn:
         """Compile a disallowed node into an allowed representation when `nesting_mode == 'coerce'`."""
         for cls in type(node).__mro__:
-            rule = self.coerce_rules.get(cls)  # type: ignore[arg-type]
+            rule = self.coerce_rules.get(cls)
             if rule is not None:
                 if required_slots:
                     return lambda f, _r=rule: normalize_empty(
@@ -111,7 +111,7 @@ class Policy:
     def coerce_node(self, node: Node[Any], compiler: Compiler, frame: Frame) -> Any:
         """Transform a disallowed node into an allowed representation when `nesting_mode == 'coerce'`."""
         for cls in type(node).__mro__:
-            rule = self.coerce_rules.get(cls)  # type: ignore[arg-type]
+            rule = self.coerce_rules.get(cls)
             if rule is not None:
                 return rule(node, compiler, frame)
         return default_coerce_node(node, compiler, frame)

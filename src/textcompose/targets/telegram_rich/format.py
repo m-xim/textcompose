@@ -3,22 +3,10 @@ from pathlib import PurePosixPath
 from typing import Any, Literal
 
 from aiogram.types import (
-    InputMediaAnimation,  # noqa: F401
-    InputMediaAudio,  # noqa: F401
-    InputMediaDocument,  # noqa: F401
-    InputMediaPhoto,  # noqa: F401
-    InputMediaVideo,  # noqa: F401
-    InputMediaVoiceNote,  # noqa: F401
     InputRichBlock,
-    InputRichBlockAnimation,  # noqa: F401
-    InputRichBlockAudio,  # noqa: F401
     InputRichBlockDivider,
-    InputRichBlockDocument,  # noqa: F401
     InputRichBlockParagraph,
-    InputRichBlockPhoto,  # noqa: F401
     InputRichBlockUnion,
-    InputRichBlockVideo,  # noqa: F401
-    InputRichBlockVoiceNote,  # noqa: F401
     InputRichMessage,
     LoginUrl,
     RichText,
@@ -28,7 +16,7 @@ from aiogram.types import (
     WebAppInfo,
 )
 
-from textcompose.core.errors import ComposeError, LimitError  # noqa: F401
+from textcompose.core.errors import LimitError
 from textcompose.core.format import Target
 from textcompose.core.node import Kind, Lazy, Node
 from textcompose.core.policy import Policy

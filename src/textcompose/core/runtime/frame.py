@@ -44,7 +44,7 @@ class ComposeFilter(MagicFilter):
     def __getattr__(self, item: str) -> ComposeFilter:
         if item.startswith("_"):
             raise AttributeError(f"{type(self).__name__!r} object has no attribute {item!r}")
-        return self._extend(_MappingAttribute(item))  # type: ignore[return-value]
+        return self._extend(_MappingAttribute(item))
 
     def __or__(self, other: Any) -> ComposeFilter:
         return self._extend(
@@ -56,7 +56,7 @@ class ComposeFilter(MagicFilter):
                     else (left or right)
                 ),
             )
-        )  # type: ignore[return-value]
+        )
 
     def __rand__(self, other: Any) -> Any:
         if type(other) in (tuple, list, dict):

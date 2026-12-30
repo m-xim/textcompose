@@ -177,7 +177,7 @@ class Node[K: Kind]:
     def __class_getitem__(cls, item: Any) -> Any:
         if cls._dual_kind and isinstance(item, type) and issubclass(item, Kind):
             return KindAlias(cls, (item,))
-        return super().__class_getitem__(item)  # type: ignore[misc]
+        return super().__class_getitem__(item)
 
     @property
     def effective_kind(self) -> type[Kind] | None:

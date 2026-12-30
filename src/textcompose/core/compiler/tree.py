@@ -323,7 +323,7 @@ class Compiler:
                 )
                 if slots is not None:
                     try:
-                        custom_fn = node.compile(child_compiler, slots)  # type: ignore[call-arg]
+                        custom_fn = node.compile(child_compiler, slots)
                     except TypeError as exc:
                         try:
                             signature(node.compile).bind(child_compiler, slots)

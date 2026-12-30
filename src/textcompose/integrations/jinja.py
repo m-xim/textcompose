@@ -103,7 +103,7 @@ class Jinja(Node[Inline]):
             ctx: Any = template.new_context({**frame.data, "env": frame.env, "loop": frame.loop})
             ctx.tc_frame = frame
             try:
-                result = env.concat(template.root_render_func(ctx))  # type: ignore[arg-type]
+                result = env.concat(template.root_render_func(ctx))
             except Exception:
                 env.handle_exception()
             return JinjaMarkup(result) if markup == "html" else result

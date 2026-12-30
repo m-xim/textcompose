@@ -19,6 +19,7 @@ from textcompose.core.registry import find_node_renderer, parameters
 from textcompose.core.require import Require
 
 if TYPE_CHECKING:
+    from textcompose.core.format import Target
     from textcompose.core.node import Kind, Node
 
 
@@ -140,13 +141,13 @@ def extract_node_schema(
 
 
 def build_binding_plan(
-    format_cls: type,
+    format_cls: type[Target[Any]],
     node_cls: type[Node[Any]],
     *,
     option_base: type,
 ) -> BindingPlan:
     plan_key = node_cls
-    plans: dict[BindingPlanKey, BindingPlan] = getattr(format_cls, "_plans")  # noqa: B009
+    plans = format_cls._plans
     if cached := plans.get(plan_key):
         return cached
 
@@ -249,7 +250,7 @@ def contains_str_in_lazy(hint: object, lazy_alias: object) -> bool:
     return False
 
 
-def extract_option_type(hint: object, option_base: type) -> type | None:
+def extract_option_type[T](hint: object, option_base: type[T]) -> type[T] | None:
     cls = get_origin(hint) or hint
     if isinstance(cls, type) and issubclass(cls, option_base):
         return cls
