@@ -30,7 +30,6 @@ from textcompose.nodes.inline.elements import (
     Time,
     Underline,
 )
-from textcompose.nodes.inline.jinja import Jinja, JinjaTemplate
 from textcompose.nodes.inline.markup import (
     Md,
     TelegramHTML,
@@ -49,8 +48,6 @@ __all__ = [
     "Field",
     "Format",
     "Italic",
-    "Jinja",
-    "JinjaTemplate",
     "Join",
     "Lines",
     "Link",

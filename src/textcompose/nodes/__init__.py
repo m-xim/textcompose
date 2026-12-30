@@ -18,7 +18,6 @@ from textcompose.nodes.blocks import Item as Item
 from textcompose.nodes.blocks import List as List
 from textcompose.nodes.blocks import Map as Map
 from textcompose.nodes.blocks import Media as Media
-from textcompose.nodes.blocks import MediaAttrs as MediaAttrs
 from textcompose.nodes.blocks import Native as Native
 from textcompose.nodes.blocks import Paragraph as Paragraph
 from textcompose.nodes.blocks import PullQuote as PullQuote
@@ -26,7 +25,6 @@ from textcompose.nodes.blocks import Quote as Quote
 from textcompose.nodes.blocks import Row as Row
 from textcompose.nodes.blocks import Section as Section
 from textcompose.nodes.blocks import Table as Table
-from textcompose.nodes.blocks import TableStyle as TableStyle
 from textcompose.nodes.blocks import Thinking as Thinking
 from textcompose.nodes.control import For as For
 from textcompose.nodes.control import Group as Group
@@ -39,8 +37,6 @@ from textcompose.nodes.inline import EntityKind as EntityKind
 from textcompose.nodes.inline import EntityOptions as EntityOptions
 from textcompose.nodes.inline import Field as Field
 from textcompose.nodes.inline import Italic as Italic
-from textcompose.nodes.inline import Jinja as Jinja
-from textcompose.nodes.inline import JinjaTemplate as JinjaTemplate
 from textcompose.nodes.inline import Join as Join
 from textcompose.nodes.inline import Lines as Lines
 from textcompose.nodes.inline import Link as Link
@@ -92,8 +88,6 @@ __all__ = [
     "If",
     "Italic",
     "Item",
-    "Jinja",
-    "JinjaTemplate",
     "Join",
     "Lines",
     "Link",
@@ -103,7 +97,6 @@ __all__ = [
     "Math",
     "Md",
     "Media",
-    "MediaAttrs",
     "Mention",
     "Native",
     "Opt",
@@ -120,7 +113,6 @@ __all__ = [
     "Sup",
     "Switch",
     "Table",
-    "TableStyle",
     "TelegramHTML",
     "TelegramMarkdownV2",
     "Text",

@@ -170,13 +170,13 @@ ban-relative-imports = "all"
 "aiogram_dialog".msg = "Only textcompose.integrations.aiogram_dialog may import aiogram_dialog: textcompose[aiogram-dialog] is optional."
 "aiogram_i18n".msg = "Only textcompose.integrations.aiogram_i18n may import aiogram_i18n: textcompose[aiogram-i18n] is optional."
 "maxo".msg = "Only textcompose.integrations.maxo may import maxo: textcompose[maxo] is optional."
-"jinja2".msg = "Only textcompose.nodes.inline.jinja may import jinja2: textcompose[jinja] is optional."
+"jinja2".msg = "Only textcompose.integrations.jinja may import jinja2: textcompose[jinja] is optional."
 "sulguk".msg = "Only textcompose.integrations.sulguk may import sulguk: textcompose[sulguk] is optional."
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**/*" = ["E402", "E711", "INP001", "N811", "PLR2004", "PT006", "PT011", "PT012", "PT018", "S101", "S102", "S105", "S106", "S701", "SLOT000", "TID251"]
+"tests/**/*" = ["E402", "E711", "INP001", "N811", "PT006", "PT011", "PT012", "PT018", "S101", "S102", "S105", "S106", "S701", "SLOT000", "TID251"]
 "src/textcompose/nodes/aliases.py" = ["N814", "N817"]
-"src/textcompose/nodes/inline/jinja.py" = ["S701", "S704", "TID251"]
+"src/textcompose/integrations/jinja.py" = ["S701", "S704", "TID251"]
 "src/textcompose/targets/telegram/**/*" = ["TID251"]
 "src/textcompose/targets/telegram_rich/**/*" = ["TID251"]
 "src/textcompose/integrations/aiogram_dialog.py" = ["TID251"]

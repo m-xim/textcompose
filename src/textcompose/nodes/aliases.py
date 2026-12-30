@@ -13,7 +13,6 @@ from textcompose.nodes.blocks import Heading as H
 from textcompose.nodes.blocks import Item as Itm
 from textcompose.nodes.blocks import List as L
 from textcompose.nodes.blocks import Media as Med
-from textcompose.nodes.blocks import MediaAttrs as MA
 from textcompose.nodes.blocks import Native as Nat
 from textcompose.nodes.blocks import Paragraph as P
 from textcompose.nodes.blocks import PullQuote as PQ
@@ -21,7 +20,6 @@ from textcompose.nodes.blocks import Quote as Q
 from textcompose.nodes.blocks import Row as Rw
 from textcompose.nodes.blocks import Section as Sec
 from textcompose.nodes.blocks import Table as Tbl
-from textcompose.nodes.blocks import TableStyle as TS
 from textcompose.nodes.blocks import Thinking as Think
 from textcompose.nodes.control import For as Loop
 from textcompose.nodes.control import Group as G
@@ -34,8 +32,6 @@ from textcompose.nodes.inline import EntityKind as EK
 from textcompose.nodes.inline import EntityOptions as EO
 from textcompose.nodes.inline import Field as Fld
 from textcompose.nodes.inline import Italic as It
-from textcompose.nodes.inline import Jinja as Jj
-from textcompose.nodes.inline import JinjaTemplate as JT
 from textcompose.nodes.inline import Join as Jn
 from textcompose.nodes.inline import Lines as Ln
 from textcompose.nodes.inline import Link as Lnk
@@ -70,12 +66,9 @@ __all__ = [
     "H4",
     "H5",
     "H6",
-    "JT",
-    "MA",
     "PQ",
     "RO",
     "TMV2",
-    "TS",
     "A",
     "B",
     "Bld",
@@ -96,7 +89,6 @@ __all__ = [
     "I",
     "It",
     "Itm",
-    "Jj",
     "Jn",
     "L",
     "Ln",
