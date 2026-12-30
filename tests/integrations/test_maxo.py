@@ -54,3 +54,19 @@ def test_maxo_text_rejects_non_string_output():
     widget = ComposeText(_tc_Paragraph("Hello"), target=target)
     with pytest.raises(TypeError, match="requires a format that renders a string"):
         asyncio.run(widget.render_text({}, Mock()))
+
+
+def test_maxo_text_accepts_compiled_renderer_and_cache():
+    renderer = tc.compile(_tc_Bold(tc.D.name), target=_tc_HTML)
+    widget = ComposeText(renderer)
+    assert widget.renderer is renderer
+    assert asyncio.run(widget.render_text({"name": "Ada"}, Mock())) == "<b>Ada</b>"
+
+    with pytest.raises(TypeError, match="already defines its target and policy"):
+        ComposeText(renderer, target=_tc_HTML)
+
+    view = _tc_Paragraph("Static")
+    cached_a = ComposeText(view, cache=True)
+    cached_b = ComposeText(view, cache=True)
+    assert cached_a.renderer is cached_b.renderer
+    assert asyncio.run(cached_a.render_text({}, Mock())) == "Static"
