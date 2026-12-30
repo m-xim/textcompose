@@ -93,7 +93,7 @@ strict = true
 addopts = ["-ra"]
 filterwarnings = ["error"]
 timeout = "60"
-norecursedirs = [".hypothesis", "notice"]
+norecursedirs = [".hypothesis", "benchmarks", "notice"]
 
 [tool.coverage.run]
 source = ["textcompose"]
@@ -103,12 +103,9 @@ branch = true
 show_missing = true
 skip_covered = true
 
-[tool.ty.environment]
-extra-paths = ["benchmarks"]
-
 [tool.ty.src]
 include = ["src", "tests"]
-exclude = ["notice"]
+exclude = ["benchmarks", "notice"]
 
 [tool.ruff]
 target-version = "py314"
@@ -171,6 +168,7 @@ ban-relative-imports = "all"
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "aiogram".msg = "Only telegram targets and integrations may import aiogram: textcompose[aiogram] is optional."
 "aiogram_dialog".msg = "Only textcompose.integrations.aiogram_dialog may import aiogram_dialog: textcompose[aiogram-dialog] is optional."
+"aiogram_i18n".msg = "Only textcompose.integrations.aiogram_i18n may import aiogram_i18n: textcompose[aiogram-i18n] is optional."
 "maxo".msg = "Only textcompose.integrations.maxo may import maxo: textcompose[maxo] is optional."
 "jinja2".msg = "Only textcompose.nodes.inline.jinja may import jinja2: textcompose[jinja] is optional."
 "sulguk".msg = "Only textcompose.integrations.sulguk may import sulguk: textcompose[sulguk] is optional."
@@ -182,12 +180,13 @@ ban-relative-imports = "all"
 "src/textcompose/targets/telegram/**/*" = ["TID251"]
 "src/textcompose/targets/telegram_rich/**/*" = ["TID251"]
 "src/textcompose/integrations/aiogram_dialog.py" = ["TID251"]
+"src/textcompose/integrations/aiogram_i18n.py" = ["TID251"]
 "src/textcompose/integrations/maxo.py" = ["TID251"]
 "src/textcompose/integrations/sulguk.py" = ["TID251"]
 
 [tool.typos.files]
 extend-exclude = [
   "CHANGELOG.md",
-  "benchmarks/results/**",
+  "benchmarks/**",
   "notice/**",
 ]

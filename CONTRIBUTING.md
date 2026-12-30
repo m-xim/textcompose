@@ -27,7 +27,6 @@ just type-check           # ty check
 just test                 # pytest
 just cov                  # coverage run + report + xml
 just build                # uv build (sdist & wheel)
-just benchmarks           # run local rendering benchmark
 just audit                # advisory duplicate-code and complexity reports
 ```
 
@@ -53,7 +52,7 @@ The library lives in `src/textcompose`:
 - `integrations/` — optional framework adapters (`aiogram-dialog`, `maxo`, `sulguk`)
 - `api.py` & `ext.py` — public rendering entry points and extension authoring API
 
-Tests are organized by subsystem under `tests/`, and local performance benchmarks live in `benchmarks/`.
+Tests are organized by subsystem under `tests/`.
 
 ## Pull Requests & Releases
 

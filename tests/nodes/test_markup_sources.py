@@ -147,3 +147,16 @@ def test_instance_markup_parts_method_is_supported_without_dynamic_attribute_loo
     )
     view = n.TelegramHTML(n.Tr("hello", name=tc.D.name))
     assert tc.render(view, {"name": "<Ada>"}, target=t.TelegramHTML, i18n=translator) == "<b>&lt;Ada&gt;</b>"
+
+
+def test_direct_markup_parts_iterable_works_without_translation():
+    def build_parts(data):
+        return ["<b>", (data["name"], False), "</b>"]
+
+    view = n.TelegramHTML(build_parts)
+    data = {"name": "</b><i>Ada</i>*"}
+    assert tc.render(view, data, target=t.TelegramHTML) == "<b>&lt;/b&gt;&lt;i&gt;Ada&lt;/i&gt;*</b>"
+    assert tc.render(view, data, target=t.TelegramMarkdownV2) == r"*</b\><i\>Ada</i\>\**"
+    assert tc.render(view, data, target=TelegramRich).blocks == [
+        InputRichBlockParagraph(text=RichTextBold(text=data["name"]))
+    ]

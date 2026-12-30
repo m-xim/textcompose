@@ -187,19 +187,17 @@ def test_tr_translation_and_empty_param_suppression() -> None:
         def get(self, key: str, locale: str | None = None, **kwargs: object) -> str:
             prefix = f"[{locale}] " if locale else ""
             if key == "greet":
-                return f"{prefix}Привет, <b>{kwargs['name']}</b>!"
+                return f"{prefix}Привет, {kwargs['name']}!"
             return key
 
     t_node = Tr("greet", name=D.user)
-    assert (
-        render(t_node, {"user": "<Max>"}, target=TelegramHTML, i18n=FakeTranslator()) == "Привет, <b>&lt;Max&gt;</b>!"
-    )
+    assert render(t_node, {"user": "<Max>"}, target=TelegramHTML, i18n=FakeTranslator()) == "Привет, &lt;Max&gt;!"
     # Empty parameter hides entire translation!
     assert render(t_node, {"user": ""}, target=TelegramHTML, i18n=FakeTranslator()) == ""
     assert render(t_node, {"user": None}, target=TelegramHTML, i18n=FakeTranslator()) == ""
     # Locale parameter
     t_loc = Tr("greet", locale="en", name="Max")
-    assert render(t_loc, target=TelegramHTML, translator=FakeTranslator()) == "[en] Привет, <b>Max</b>!"
+    assert render(t_loc, target=TelegramHTML, translator=FakeTranslator()) == "[en] Привет, Max!"
 
 
 def test_operator_conditions_and_fallback_skip_unselected_values() -> None:

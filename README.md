@@ -227,17 +227,19 @@ Attach `MediaOpts` or `ButtonOpts` from `textcompose.targets.telegram_rich.exten
 | Extra | Entry point | Use |
 | --- | --- | --- |
 | `aiogram-dialog` | `textcompose.integrations.aiogram_dialog.ComposeText` | TextCompose view as a dialog text widget |
-| `aiogram-i18n` | `n.Tr(...)` with `I18nContext` | aiogram-i18n translations in TextCompose views |
+| `aiogram-i18n` | `textcompose.integrations.aiogram_i18n.AiogramI18n` | `I18nContext` adapter for `n.Tr(...)` and markup translations |
 | `maxo` | `textcompose.integrations.maxo.ComposeText` | View in maxo windows and button labels |
 | `sulguk` | `textcompose.integrations.sulguk.SulgukHTML` | HTML with Telegram text entities through Sulguk middleware |
 
 Dialog adapters render strings, not Telegram Rich. Pass framework services through the render environment; `tc.C.env` exposes those values to filters.
 
-`n.Tr` accepts aiogram-i18n's `I18nContext` directly because it provides `get(key, **params)`.
+`n.Tr` renders plain text from any callable or `.get(key, **params)` translator (including `I18nContext`) and escapes the result for the output target. Wrap `I18nContext` in `AiogramI18n(i18n)` when parsing markup translations (`n.TelegramHTML(n.Tr(...))`, `n.TelegramMarkdownV2(n.Tr(...))`, `n.Md(n.Tr(...))`).
 
-Markup parsers can also take `Tr` or `Format` as a source:
+Markup parsers can take `Tr`, `Format`, or any `Lazy` iterable of `MarkupPart` (`str | tuple[str, bool]`, where `(text, False)` marks an unescaped literal value):
 
 ```python
+from textcompose.integrations.aiogram_i18n import AiogramI18n
+
 view = n.TelegramHTML(n.Tr("welcome", name=tc.D.name))
 view = n.TelegramMarkdownV2(n.Format("Hello, *{name}*!"))
 ```
@@ -251,10 +253,11 @@ For example, with `welcome = Hello, <b>{ QUOTE($name, parse_mode: "HTML") }</b>!
 String targets return final, escaped Telegram text. Pass the rendered string directly to Telegram with the matching parse mode; do not apply `QUOTE`, `html.quote`, or another Markdown escape afterward:
 
 ```python
-html_text = tc.render(view, data, target=t.TelegramHTML, i18n=i18n)
+adapter = AiogramI18n(i18n)
+html_text = tc.render(view, data, target=t.TelegramHTML, i18n=adapter)
 await message.answer(html_text, parse_mode="HTML")
 
-markdown_v2_text = tc.render(md_view, data, target=t.TelegramMarkdownV2, i18n=i18n)
+markdown_v2_text = tc.render(md_view, data, target=t.TelegramMarkdownV2, i18n=adapter)
 await message.answer(markdown_v2_text, parse_mode="MarkdownV2")
 ```
 

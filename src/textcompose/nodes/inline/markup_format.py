@@ -1,10 +1,10 @@
-"""Extensible input markup formats for inline nodes."""
-
 from abc import ABC, abstractmethod
 
 from textcompose.core.errors import ComposeError
 from textcompose.core.node import Inline, Node
 from textcompose.nodes.inline._internal import parsing
+
+type MarkupPart = str | tuple[str, bool]
 
 
 class MarkupFormat(ABC):
@@ -14,10 +14,7 @@ class MarkupFormat(ABC):
     def parse(self, source: str) -> Node[Inline]: ...
 
     def parse_interpolated(self, source: str, values: dict[str, str]) -> Node[Inline]:
-        """Parse source with opaque placeholders, preserving their literal values.
-
-        Custom formats must implement this to support interpolated sources.
-        """
+        """Parse source with opaque placeholders, preserving their literal values."""
         if values:
             raise ComposeError(f"{type(self).__name__} does not support interpolated markup")
         return self.parse(source)

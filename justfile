@@ -32,9 +32,6 @@ cov:
 build:
     uv build
 
-benchmarks:
-    uv run python -I benchmarks/render.py
-
 check: lint type-check cov
 
 # Advisory static analysis reports

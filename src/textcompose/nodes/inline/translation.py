@@ -1,25 +1,63 @@
-from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any, Final
+from collections.abc import Callable, Iterable
+from inspect import getattr_static
+from typing import TYPE_CHECKING, Any, Final, Protocol
 
 from textcompose.core.errors import ComposeError, RenderError
 from textcompose.core.format import Target
 from textcompose.core.node import Inline, Lazy, Node
 from textcompose.core.registry import renders
 from textcompose.core.runtime.frame import Const, Env, Fn, Frame
-from textcompose.nodes.inline._internal.string_source import StringSource
+from textcompose.nodes.inline._internal.string_source import (
+    InterpolatedString,
+    StringSource,
+    collect_markup_parts,
+    format_interpolated,
+    split_interpolated,
+)
+from textcompose.nodes.inline.markup_format import MarkupPart
 
 if TYPE_CHECKING:
     from textcompose.core.compiler import Compiler
 
 
-def _translator_escapes_markup_params(translator: Any) -> bool:
-    """Detect public formatter settings that escape interpolated values."""
-    core = getattr(translator, "core", translator)
-    functions = getattr(core, "functions", None)
-    if isinstance(functions, Mapping) and callable(functions.get("QUOTE")):
-        return True
-    environment = getattr(core, "environment", None)
-    return bool(getattr(environment, "autoescape", False))
+class MarkupTranslator(Protocol):
+    """Translate with original parameters, returning trusted markup and ``(text, False)`` value fragments."""
+
+    def get_markup_parts(self, key: str, locale: str | None, /, **params: Any) -> Iterable[MarkupPart]: ...
+
+
+class TemplateMarkupTranslator:
+    """Adapt a Python format-string lookup into a ``Tr`` and ``MarkupTranslator`` backend."""
+
+    __slots__ = ("lookup",)
+
+    def __init__(self, lookup: Callable[..., str]) -> None:
+        self.lookup = lookup
+
+    def get(self, key: str, locale: str | None = None, /, **params: Any) -> str:
+        return self.lookup(key, locale, **params).format_map(params)
+
+    def get_markup_parts(self, key: str, locale: str | None, /, **params: Any) -> Iterable[MarkupPart]:
+        return split_interpolated(format_interpolated(self.lookup(key, locale, **params), params))
+
+
+def _translate_markup(
+    translator: Any, key: str, locale: str | None, params: dict[str, Any]
+) -> InterpolatedString | None:
+    missing = object()
+    if getattr_static(translator, "get_markup_parts", missing) is not missing:
+        method = translator.get_markup_parts
+        if not callable(method):
+            raise ComposeError("get_markup_parts must be callable")
+        return collect_markup_parts(method(key, locale, **params), error_prefix="get_markup_parts")
+
+    get_fn = getattr(translator, "get", translator)
+    if not callable(get_fn):
+        raise ComposeError("A translator used with markup must be callable or provide get()")
+    text = get_fn(key, locale, **params) if locale is not None else get_fn(key, **params)
+    if not isinstance(text, str):
+        raise ComposeError(f"A markup translator must return str, got {type(text).__name__}")
+    return InterpolatedString(text=text) if text else None
 
 
 class Tr(Node[Inline], StringSource):
@@ -45,8 +83,6 @@ class Tr(Node[Inline], StringSource):
     def compile(self, compiler: Compiler, required_slots: dict[str, Fn] | None = None) -> Fn:
         key = self.key
         loc_fn = compiler.compile_raw(self.locale) if self.locale is not None else None
-        accepts_html = compiler.fmt.accepts_html_markup
-        escape = compiler.fmt.escape
 
         param_entries: list[tuple[str, Fn, bool]] = []
         for pname, pexpr in self.params.items():
@@ -58,16 +94,12 @@ class Tr(Node[Inline], StringSource):
 
         def render_params(frame: Frame) -> dict[str, Any] | None:
             resolved_params: dict[str, Any] = {}
-            translator = getattr(frame.env, "translator", None) or getattr(frame.env, "i18n", None)
-            template_escapes = _translator_escapes_markup_params(translator)
             for pname, pfn, is_node in entries_tuple:
                 val = pfn(frame)
                 if not is_node and isinstance(val, str) and not val:
                     val = None
                 if val is None:
                     return None
-                if not is_node and isinstance(val, str) and accepts_html and not template_escapes:
-                    val = escape(val)
                 resolved_params[pname] = val
             return resolved_params
 
@@ -97,9 +129,7 @@ class Tr(Node[Inline], StringSource):
             if translator is None:
                 raise RenderError(f"Tr({key!r}): no 'i18n' or 'translator' service provided in render env")
             locale = locale_fn(frame) if locale_fn is not None else None
-            from textcompose.integrations.markup_translation import translate_markup
-
-            return translate_markup(translator, key, locale, params)
+            return _translate_markup(translator, key, locale, params)
 
         return evaluate
 
@@ -116,4 +146,4 @@ class Tr(Node[Inline], StringSource):
         text = get_fn(key, locale, **params) if locale is not None else get_fn(key, **params)
         if not text:
             return None
-        return text if fmt.accepts_html_markup else fmt.escape(str(text))
+        return fmt.escape(str(text))
