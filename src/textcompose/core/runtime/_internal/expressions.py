@@ -102,7 +102,7 @@ def compile_magic_filter(flt: MagicFilter, resolve_operand: Callable[[MagicFilte
             if isinstance(right, MagicFilter) and type(right) not in (MagicFilter, ComposeFilter):
                 if new_ops is None:
                     new_ops = list(flt._operations)
-                op_copy = copy(op)
+                op_copy: Any = copy(op)
                 resolved = resolve_operand(right)
                 if isinstance(resolved, Const):
                     op_copy.right = resolved.value

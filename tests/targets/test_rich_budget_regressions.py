@@ -11,7 +11,11 @@ def test_media_caption_is_truncated_through_render() -> None:
     result = render(
         Media("file.jpg", caption="abcdefgh"), target=TelegramRich(policy=Policy(max_chars=3, limit_mode="truncate"))
     )
-    assert result.blocks[0].caption.text == "ab…"
+    assert result.blocks is not None
+    block = result.blocks[0]
+    assert isinstance(block, types.InputRichBlockPhoto)
+    assert isinstance(block.caption, types.RichBlockCaption)
+    assert block.caption.text == "ab…"
     assert count_rich_message_chars(result) == 3
 
 
@@ -51,5 +55,11 @@ def test_nested_media_container_obeys_both_limits(container) -> None:
     )
     assert count_rich_message_blocks(result) <= 2
     assert count_rich_message_chars(result) <= 3
-    assert result.blocks[0].blocks[0].caption.text == "ab…"
+    assert result.blocks is not None
+    outer = result.blocks[0]
+    assert isinstance(outer, container)
+    inner = outer.blocks[0]
+    assert isinstance(inner, types.InputRichBlockPhoto)
+    assert isinstance(inner.caption, types.RichBlockCaption)
+    assert inner.caption.text == "ab…"
     types.InputRichMessage.model_validate(result.model_dump())
