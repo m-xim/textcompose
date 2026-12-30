@@ -104,7 +104,14 @@ def compile_magic_filter(flt: MagicFilter, resolve_operand: Callable[[MagicFilte
                     new_ops = list(flt._operations)
                 op_copy = copy(op)
                 resolved = resolve_operand(right)
-                op_copy.right = resolved.value if isinstance(resolved, Const) else resolved
+                if isinstance(resolved, Const):
+                    op_copy.right = resolved.value
+                    if hasattr(op_copy, "_resolve_right"):
+                        op_copy._resolve_right = None
+                else:
+                    op_copy.right = resolved
+                    if hasattr(op_copy, "_resolve_right"):
+                        op_copy._resolve_right = resolved
                 new_ops[idx] = op_copy
         if new_ops is not None:
             flt = clone_filter_prefix(flt, tuple(new_ops))
