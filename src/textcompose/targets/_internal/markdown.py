@@ -11,7 +11,7 @@ from lxml.html import HtmlElement, fragment_fromstring
 _TABLE_PREFIX = re.compile(r"<table", re.IGNORECASE | re.ASCII)
 
 
-def convert_source(source: str, options: ConversionOptions) -> str:
+def convert_to_gfm(source: str, options: ConversionOptions) -> str:
     alignments = []
     if _TABLE_PREFIX.search(source):
         fragment = fragment_fromstring(source, create_parent="div")
@@ -119,7 +119,3 @@ class GfmVisitor:
         marker = f"TEXTCOMPOSETABLE{uuid4().hex}END"
         self.table_replacements.append((marker, output, "".join(lines)))
         return {"type": "custom", "output": marker}
-
-
-def convert_to_gfm(source: str, options: ConversionOptions) -> str:
-    return convert_source(source, options)

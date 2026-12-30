@@ -6,18 +6,14 @@ from typing import TYPE_CHECKING, Any, overload
 from textcompose.core.node import Block, Node
 from textcompose.core.registry import renders
 from textcompose.nodes.blocks import (
-    Anchor,
     Button,
     Buttons,
     CodeBlock,
-    Doc,
     Footer,
-    Gallery,
     Heading,
     List,
     Map,
     Media,
-    Paragraph,
     PullQuote,
     Quote,
     Section,
@@ -33,14 +29,12 @@ from textcompose.nodes.inline import (
     Mark,
     Math,
     Mention,
-    Ref,
     Spoiler,
     Strike,
-    Sub,
-    Sup,
     Time,
     Underline,
 )
+from textcompose.targets.telegram import _shared
 from textcompose.targets.text import (
     TextFormat,
     format_time_fallback,
@@ -90,6 +84,11 @@ class TelegramMarkdownV2(TextFormat):
         link = get_markdown_decoration().link("", text)
         return link[3:-1]
 
+    def truncate_result(self, result: str, max_chars: int) -> str:
+        from textcompose.targets._internal.truncation import markdown_text, truncate_escaped
+
+        return truncate_escaped(markdown_text(result, telegram=True), max_chars, get_markdown_decoration().quote)
+
     def render_divider_block(self, node: Node[Any], *, inside_quote: bool = False) -> str:
         return self.escape("———" if inside_quote else "──────────")
 
@@ -118,18 +117,14 @@ class TelegramMarkdownV2(TextFormat):
     def render_spoiler(self, content: str | None) -> str | None:
         return format_decoration("spoiler", content, "||")
 
-    @renders(Sub, Sup)
-    def render_sub_sup(self, content: str | None) -> str | None:
-        return content
+    render_sub_sup = _shared.render_sub_sup
 
     @renders(Code)
     def render_code(self, content: str) -> str | None:
         raw = self.unescape_mdv2(content).replace("\\", "\\\\").replace("`", "\\`")
         return get_markdown_decoration().code(raw)
 
-    @renders(Button)
-    def render_button(self, text: str, url: str | None) -> str | None:
-        return self.render_link(text, url) if url else text
+    render_button = _shared.render_button
 
     @renders(Link)
     def render_link(self, content: str, url: str) -> str | None:
@@ -162,9 +157,7 @@ class TelegramMarkdownV2(TextFormat):
             params["format"] = fmt
         return get_markdown_decoration().date_time(visible, unix_time, fmt)
 
-    @renders(Ref)
-    def render_ref(self, content: str) -> str | None:
-        return content
+    render_ref = _shared.render_ref
 
     @renders(Math)
     def render_math(self, latex: str, node: Math[Any]) -> str | None:
@@ -174,13 +167,8 @@ class TelegramMarkdownV2(TextFormat):
         return decoration.pre(raw) if is_block else decoration.code(raw)
 
     # --- Blocks ---
-    @renders(Doc)
-    def render_doc(self, children: str) -> str:
-        return children or ""
-
-    @renders(Paragraph)
-    def render_paragraph(self, content: str | None) -> str | None:
-        return content
+    render_doc = _shared.render_doc
+    render_paragraph = _shared.render_paragraph
 
     @renders(Footer)
     def render_footer(self, content: str | None) -> str | None:
@@ -190,9 +178,7 @@ class TelegramMarkdownV2(TextFormat):
     def render_heading(self, content: str | None) -> str | None:
         return format_decoration("bold", content, "*")
 
-    @renders(Anchor)
-    def render_anchor(self) -> None:
-        return None
+    render_anchor = _shared.render_anchor
 
     @renders(Section)
     def render_section(self, children: str, title: str | None, open: bool | None) -> str:
@@ -260,10 +246,7 @@ class TelegramMarkdownV2(TextFormat):
         link = get_markdown_decoration().link(label, self.unescape_mdv2(src))
         return f"{link}\n{caption}" if caption else link
 
-    @renders(Gallery)
-    def render_gallery(self, media: list[str], caption: str | None) -> str:
-        joined = "\n".join(media)
-        return f"{joined}\n{caption}" if caption else joined
+    render_gallery = _shared.render_gallery
 
     @renders(Map)
     def render_map(self, coords: tuple[float, float], zoom: int, caption: str | None) -> str:

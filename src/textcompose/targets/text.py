@@ -49,7 +49,10 @@ class TextFormat(Target[str]):
             return result
         if policy.limit_mode == "strict":
             raise LimitError("max_chars", len(result), policy.max_chars)
-        return truncate_text_budget(result, policy.max_chars)
+        return self.truncate_result(result, policy.max_chars)
+
+    def truncate_result(self, result: str, max_chars: int) -> str:
+        return truncate_text_budget(result, max_chars)
 
     _frame_independent_apply_limits = apply_limits
 
@@ -118,7 +121,7 @@ def render_gfm_table(
         out_lines.append(fmt_row(str_grid[0]))
         seps: list[str] = []
         for c in range(col_count):
-            al = align[c] if c < len(align) else rows[0][c].get("align")
+            al = align[c] if c < len(align) else rows[0][c].get("align") if c < len(rows[0]) else None
             w = widths[c]
             if al == "center":
                 seps.append(":" + "-" * max(1, w - 2) + ":")

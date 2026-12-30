@@ -25,6 +25,7 @@ from aiogram.types import (
     InputRichBlockVoiceNote,
     InputRichMessage,
     RichBlockTableCell,
+    RichTextButton,
     RichTextCustomEmoji,
     RichTextMathematicalExpression,
     RichTextUnion,
@@ -64,6 +65,11 @@ def truncate_rich_text(rt: RichTextUnion, budget: int) -> tuple[RichTextUnion | 
     if isinstance(rt, RichTextCustomEmoji):
         cut, used = truncate_rich_text(rt.alternative_text, budget)
         return (rt.model_copy(update={"alternative_text": cut}), used) if cut is not None else (None, 0)
+    if isinstance(rt, RichTextButton):
+        cut, used = truncate_rich_text(rt.button.text, budget)
+        if cut is None:
+            return None, 0
+        return rt.model_copy(update={"button": rt.button.model_copy(update={"text": cut})}), used
     inner: RichTextUnion | None = getattr(rt, "text", None)
     if inner is None:
         return rt, 0
@@ -82,6 +88,22 @@ def enforce_rich_budget(
     """Recursively enforce `max_blocks` and `max_chars` across nested `InputRichBlockUnion` containers."""
     rem_blocks = max_blocks if max_blocks > 0 else 10**9
     rem_chars = max_chars if max_chars > 0 else 10**9
+
+    def cut_text(value: RichTextUnion | None) -> RichTextUnion | None:
+        nonlocal rem_chars
+        if value is None:
+            return None
+        cut, used = truncate_rich_text(value, rem_chars)
+        rem_chars -= used
+        return cut
+
+    def cut_caption(caption):
+        if caption is None:
+            return None
+        text = cut_text(caption.text)
+        if text is None:
+            return None
+        return caption.model_copy(update={"text": text, "credit": cut_text(caption.credit)})
 
     def walk_list(blks: list[InputRichBlockUnion]) -> list[InputRichBlockUnion]:
         nonlocal rem_blocks, rem_chars
@@ -115,7 +137,7 @@ def enforce_rich_budget(
             elif isinstance(blk, (InputRichBlockBlockQuotation, InputRichBlockExpandableBlockQuotation)):
                 inner_blks = walk_list(blk.blocks)
                 if inner_blks:
-                    out.append(blk.model_copy(update={"blocks": inner_blks}))
+                    out.append(blk.model_copy(update={"blocks": inner_blks, "credit": cut_text(blk.credit)}))
             elif isinstance(blk, InputRichBlockList):
                 new_items: list[InputRichBlockListItem] = []
                 for it in blk.items:
@@ -140,7 +162,37 @@ def enforce_rich_budget(
                             rem_chars -= u
                             new_r.append(c.model_copy(update={"text": cut_c}))
                     new_rows.append(new_r)
-                out.append(blk.model_copy(update={"cells": new_rows}))
+                out.append(blk.model_copy(update={"cells": new_rows, "caption": cut_text(blk.caption)}))
+            elif isinstance(blk, InputRichBlockMathematicalExpression):
+                expression = cut_text(blk.expression)
+                if expression is not None:
+                    out.append(blk.model_copy(update={"expression": expression}))
+            elif isinstance(blk, InputRichBlockButtons):
+                buttons = []
+                for button in blk.buttons:
+                    text = cut_text(button.text)
+                    if text is None:
+                        break
+                    buttons.append(button.model_copy(update={"text": text}))
+                if buttons:
+                    out.append(blk.model_copy(update={"buttons": buttons}))
+            elif isinstance(blk, (InputRichBlockCollage, InputRichBlockSlideshow)):
+                children = walk_list(blk.blocks)
+                if children:
+                    out.append(blk.model_copy(update={"caption": cut_caption(blk.caption), "blocks": children}))
+            elif isinstance(
+                blk,
+                (
+                    InputRichBlockAnimation,
+                    InputRichBlockAudio,
+                    InputRichBlockDocument,
+                    InputRichBlockMap,
+                    InputRichBlockPhoto,
+                    InputRichBlockVideo,
+                    InputRichBlockVoiceNote,
+                ),
+            ):
+                out.append(blk.model_copy(update={"caption": cut_caption(blk.caption)}))
             else:
                 out.append(blk)
         return out
@@ -159,6 +211,8 @@ def count_rich_text_chars(rt: RichTextUnion | None) -> int:
         return len(rt.expression)
     if isinstance(rt, RichTextCustomEmoji):
         return len(rt.alternative_text)
+    if isinstance(rt, RichTextButton):
+        return count_rich_text_chars(rt.button.text)
     inner = getattr(rt, "text", None)
     return count_rich_text_chars(inner)
 

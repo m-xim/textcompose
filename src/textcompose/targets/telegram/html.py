@@ -6,18 +6,14 @@ from textcompose.core.policy import DEFAULT_POLICY, Policy
 from textcompose.core.registry import renders
 from textcompose.core.runtime.frame import Frame
 from textcompose.nodes.blocks import (
-    Anchor,
     Button,
     Buttons,
     CodeBlock,
-    Doc,
     Footer,
-    Gallery,
     Heading,
     List,
     Map,
     Media,
-    Paragraph,
     PullQuote,
     Quote,
     Section,
@@ -33,15 +29,13 @@ from textcompose.nodes.inline import (
     Mark,
     Math,
     Mention,
-    Ref,
     Spoiler,
     Strike,
-    Sub,
-    Sup,
     Time,
     Underline,
 )
 from textcompose.targets.html import element, escape_attribute, escape_text, fragment
+from textcompose.targets.telegram import _shared
 from textcompose.targets.text import (
     TextFormat,
     format_time_fallback,
@@ -65,6 +59,11 @@ class TelegramHTML(TextFormat):
 
     def escape_param(self, text: str) -> str:
         return escape_attribute(text) if self._escape_enabled else text
+
+    def truncate_result(self, result: str, max_chars: int) -> str:
+        from textcompose.targets._internal.truncation import truncate_html
+
+        return truncate_html(result, max_chars, escape_text)
 
     def compile_static_root(self, root: Any, policy: Policy) -> str | None:
         if type(self) is TelegramHTML and policy is DEFAULT_POLICY and not policy.disallowed_inside:
@@ -111,17 +110,13 @@ class TelegramHTML(TextFormat):
     def render_mark(self, content: str | None) -> str | None:
         return element("b", content)
 
-    @renders(Sub, Sup)
-    def render_sub_sup(self, content: str | None) -> str | None:
-        return content
+    render_sub_sup = _shared.render_sub_sup
 
     @renders(Code)
     def render_code(self, content: str | None) -> str | None:
         return element("code", content)
 
-    @renders(Button)
-    def render_button(self, text: str | None, url: str | None) -> str | None:
-        return self.render_link(text, url) if url else text
+    render_button = _shared.render_button
 
     @renders(Link)
     def render_link(self, content: str | None, url: str) -> str | None:
@@ -154,9 +149,7 @@ class TelegramHTML(TextFormat):
             attrs["format"] = fmt
         return element("tg-time", visible, attrs=attrs)
 
-    @renders(Ref)
-    def render_ref(self, content: str | None) -> str | None:
-        return content
+    render_ref = _shared.render_ref
 
     @renders(Math)
     def render_math(self, latex: str | None, node: Math[Any]) -> str | None:
@@ -164,13 +157,8 @@ class TelegramHTML(TextFormat):
         return element("pre" if is_block else "code", latex)
 
     # --- Blocks ---
-    @renders(Doc)
-    def render_doc(self, children: str | None) -> str:
-        return children or ""
-
-    @renders(Paragraph)
-    def render_paragraph(self, content: str | None) -> str | None:
-        return content
+    render_doc = _shared.render_doc
+    render_paragraph = _shared.render_paragraph
 
     @renders(Footer)
     def render_footer(self, content: str | None) -> str | None:
@@ -180,9 +168,7 @@ class TelegramHTML(TextFormat):
     def render_heading(self, content: str | None) -> str | None:
         return element("b", content)
 
-    @renders(Anchor)
-    def render_anchor(self) -> None:
-        return None
+    render_anchor = _shared.render_anchor
 
     @renders(Section)
     def render_section(self, children: str, title: str | None, open: bool | None) -> str:
@@ -227,10 +213,7 @@ class TelegramHTML(TextFormat):
         link = element("a", f"[{label}]", attrs={"href": src})
         return f"{link}\n{caption}" if caption else link
 
-    @renders(Gallery)
-    def render_gallery(self, media: list[str], caption: str | None) -> str:
-        joined = "\n".join(media)
-        return f"{joined}\n{caption}" if caption else joined
+    render_gallery = _shared.render_gallery
 
     @renders(Map)
     def render_map(self, coords: tuple[float, float], zoom: int, caption: str | None) -> str:

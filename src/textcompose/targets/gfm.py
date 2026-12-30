@@ -75,6 +75,16 @@ class GitHubFlavoredMarkdown(TextFormat):
     def escape_param(self, text: str) -> str:
         return clean_text(text)
 
+    def truncate_result(self, result: str, max_chars: int) -> str:
+        from string import punctuation
+
+        from textcompose.targets._internal.truncation import markdown_text, truncate_escaped
+
+        # Backslash-escape ASCII punctuation so no new Markdown syntax is created.
+        return truncate_escaped(
+            markdown_text(result), max_chars, lambda char: "\\" + char if char in punctuation else char
+        )
+
     def render_divider_block(self, node: Node[Any], *, inside_quote: bool = False) -> Any:
         return element("hr")
 
