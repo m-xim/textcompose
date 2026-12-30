@@ -75,7 +75,7 @@ def parse_telegram_tag(tag: str, attrs: dict[str, str], children: list[Content[I
             return Text(*children)
         return Time(timestamp, fmt=attrs.get("format", ""), text=Text(*children))
     if tag == "tg-reference" and (name := attrs.get("name")):
-        return Ref(*children, name=name).with_(ReferenceOptions(kind="definition"))
+        return Ref(*children, name=name, opts=ReferenceOptions(kind="definition"))
     return None
 
 

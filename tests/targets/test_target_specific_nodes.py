@@ -15,7 +15,6 @@ from textcompose.nodes import (
     Link,
     Math,
     Media,
-    MediaAttrs,
     Mention,
     Paragraph,
 )
@@ -55,7 +54,7 @@ def test_unused_media_attributes_are_not_evaluated() -> None:
     def fail() -> str:
         raise AssertionError("Plain does not use media attribution")
 
-    view = Media("photo.jpg").with_(MediaAttrs(credit=fail))
+    view = Media("photo.jpg") @ TelegramRich.media(credit=fail)
     assert render(view, target=Plain) == "[photo: photo.jpg]"
 
 

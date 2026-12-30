@@ -54,6 +54,7 @@ def format_list_marker(
     ordered: bool,
     style: ListMarkerStyle | str | Callable[[int], str],
     checked: bool | None,
+    bullet: str = "•",
 ) -> str:
     if checked is True:
         box = "[x]"
@@ -63,7 +64,7 @@ def format_list_marker(
         box = ""
 
     if not ordered:
-        return f"• {box}".rstrip()
+        return f"{bullet} {box}".rstrip()
 
     if callable(style):
         return f"{style(index)} {box}".rstrip()

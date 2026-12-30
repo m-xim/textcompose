@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
@@ -73,19 +74,20 @@ def render_text_list(
     style: str,
     start: int,
     bullet: str = "•",
+    escape_marker: Callable[[str], str] | None = None,
 ) -> str:
     lines: list[str] = []
     for idx, (body, checked) in enumerate(items):
-        if ordered:
-            marker = format_list_marker(index=start + idx, ordered=True, style=style, checked=checked)
-        elif checked is True:
-            marker = f"{bullet} [x]"
-        elif checked is False:
-            marker = f"{bullet} [ ]"
-        else:
-            marker = bullet
+        marker = format_list_marker(
+            index=start + idx,
+            ordered=ordered,
+            style=style,
+            checked=checked,
+            bullet=bullet,
+        )
+        rendered_marker = escape_marker(marker) if escape_marker is not None else marker
         body_lines = str(body).splitlines() or [""]
-        first = f"{marker} {body_lines[0]}"
+        first = f"{rendered_marker} {body_lines[0]}"
         indent = " " * (len(marker) + 1)
         rest = [f"{indent}{ln}" for ln in body_lines[1:]]
         lines.append("\n".join([first, *rest]))

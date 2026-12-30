@@ -27,7 +27,6 @@ from textcompose.nodes.blocks import (
     List,
     Map,
     Media,
-    MediaAttrs,
     Native,
     Paragraph,
     PullQuote,
@@ -35,7 +34,6 @@ from textcompose.nodes.blocks import (
     Row,
     Section,
     Table,
-    TableStyle,
     Thinking,
 )
 from textcompose.nodes.control import Group
@@ -46,7 +44,6 @@ from textcompose.targets.plain import Plain
 from textcompose.targets.telegram.html import TelegramHTML
 from textcompose.targets.telegram.markdown_v2 import TelegramMarkdownV2
 from textcompose.targets.telegram_rich import TelegramRich
-from textcompose.targets.telegram_rich.extensions import ButtonOpts, MediaOpts
 
 
 def test_media_options_bind_once_and_read_runtime_data() -> None:
@@ -59,7 +56,7 @@ def test_media_options_bind_once_and_read_runtime_data() -> None:
                 credits.append(value)
             return value
 
-    view = Media("video.mp4").with_(MediaAttrs(credit="Author", width=D.width))
+    view = Media("video.mp4", opts=TelegramRich.media(credit="Author", width=D.width))
     renderer = compile(view, CustomRich)
     assert credits == ["Author"]
 
@@ -234,10 +231,11 @@ def test_table_strict_inline_cells_and_multi_format_output() -> None:
         headers=("Name", "Score"),
         align=("left", "right"),
         caption="Leaderboard",
+        opts=TelegramRich.table(compact=True, striped=True),
     )[
         Row("Alice", Bold("98")),
         Row("Bob", "75"),
-    ].with_(TableStyle(compact=True, striped=True))
+    ]
 
     md_out = render(tbl, target=GitHubFlavoredMarkdown)
     assert "Leaderboard" in md_out
@@ -262,8 +260,10 @@ def test_table_strict_inline_cells_and_multi_format_output() -> None:
 
 def test_media_auto_detection_gallery_map_buttons_math_and_links() -> None:
     doc = Doc(
-        Media("https://cdn.example.com/demo.gif", caption="Demo").with_(
-            MediaOpts(spoiler=True), MediaAttrs(credit="TASS", width=640, height=480)
+        Media(
+            "https://cdn.example.com/demo.gif",
+            caption="Demo",
+            opts=TelegramRich.media(spoiler=True, credit="TASS", width=640, height=480),
         ),
         Media("https://cdn.example.com/note.opus"),
         Gallery(layout="slideshow", caption="Album")[
@@ -273,8 +273,8 @@ def test_media_auto_detection_gallery_map_buttons_math_and_links() -> None:
         Map((55.7558, 37.6173), zoom=14, caption="Moscow"),
         Buttons(per_row=2, align="center")[
             Button("Open", url="https://example.com"),
-            Button("Copy").with_(ButtonOpts(copy_text="PROMO2026", style="primary")),
-            Button("Next").with_(ButtonOpts(callback_data="page:2")),
+            Button("Copy") @ TelegramRich.button(copy_text="PROMO2026", style="primary"),
+            Button("Next", opts=TelegramRich.button(callback_data="page:2")),
         ],
         Paragraph(
             Link("Site", url="https://example.com"),

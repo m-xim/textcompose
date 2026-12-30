@@ -174,9 +174,82 @@ def test_contravariant_typed_options_with_graceful_degradation() -> None:
         def render_heading(self, content: str | None, opts: SpecialHeadingOpts | None = None) -> str | None:
             return f"{opts.prefix}{content}" if opts and content is not None else content
 
-    h = Heading("Intro").with_(SpecialHeadingOpts(prefix=">> "))
+    h = Heading("Intro") @ SpecialHeadingOpts(prefix=">> ")
     # `FancyPlain` receives `SpecialHeadingOpts` automatically by type annotation
     assert render(h, target=FancyPlain) == ">> Intro"
     # `HTML` and `Plain` silently ignore unfamiliar options without failing
     assert render(h, target=TelegramHTML) == "<b>Intro</b>"
     assert render(h, target=Plain) == "Intro"
+
+
+def test_target_scoped_options_multi_target_mro_and_repr() -> None:
+    class BaseTarget(Plain):
+        pass
+
+    class ChildTarget(BaseTarget):
+        pass
+
+    class OtherTarget(Plain):
+        pass
+
+    @dataclass(frozen=True)
+    class TagOpt(Option[Heading]):
+        label: str
+
+    @dataclass(frozen=True)
+    class BaseTagOpt(TagOpt, target=BaseTarget):
+        pass
+
+    @dataclass(frozen=True)
+    class ChildTagOpt(TagOpt, target=ChildTarget):
+        pass
+
+    @dataclass(frozen=True)
+    class OtherTagOpt(TagOpt, target=OtherTarget):
+        pass
+
+    class TaggedPlain(Plain):
+        @renders(Heading)
+        def render_heading(self, content: str | None, opt: TagOpt | None = None) -> str | None:
+            return f"[{opt.label}] {content}" if opt and content is not None else content
+
+    class TaggedBase(TaggedPlain, BaseTarget):
+        pass
+
+    class TaggedChild(TaggedBase, ChildTarget):
+        pass
+
+    class TaggedOther(TaggedPlain, OtherTarget):
+        pass
+
+    h = Heading(
+        "Intro",
+        opts=(
+            TagOpt("generic"),
+            BaseTagOpt("base"),
+            OtherTagOpt("other"),
+        ),
+    )
+    assert render(h, target=TaggedPlain) == "[generic] Intro"
+    assert render(h, target=TaggedBase) == "[base] Intro"
+    assert render(h, target=TaggedChild) == "[base] Intro"
+    assert render(h, target=TaggedOther) == "[other] Intro"
+
+    h2 = h @ ChildTagOpt("child")
+    assert render(h2, target=TaggedChild) == "[child] Intro"
+    assert render(h2, target=TaggedBase) == "[base] Intro"
+    assert render(h2, target=TaggedOther) == "[other] Intro"
+
+    rendered_repr = repr(h2)
+    assert "opts=(" in rendered_repr
+    assert "BaseTarget." in rendered_repr
+    assert "BaseTagOpt(label='base')" in rendered_repr
+    assert "ChildTarget." in rendered_repr
+    assert "ChildTagOpt(label='child')" in rendered_repr
+
+    from textcompose.nodes import Media
+    from textcompose.targets.telegram_rich import TelegramRich
+
+    media_repr = repr(Media("photo.jpg", opts=TelegramRich.media(spoiler=True)))
+    assert "TelegramRich.MediaOpts(" in media_repr
+    assert "spoiler=True" in media_repr

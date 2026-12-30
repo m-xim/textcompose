@@ -235,7 +235,7 @@ def test_unresolved_return_annotation_preserves_option_binding() -> None:
         def render_bold(self, style: Style | None, content: str) -> _RendererReturn:
             return content.upper() if style is not None else content
 
-    assert compile(Bold("mixed").with_(Style()), StyledPlain)() == "MIXED"
+    assert compile(Bold("mixed") @ Style(), StyledPlain)() == "MIXED"
 
 
 @pytest.mark.parametrize(

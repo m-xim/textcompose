@@ -1,7 +1,7 @@
 from textcompose.core.compiler import Compiler
 from textcompose.core.errors import ComposeError, LimitError, NestingError, RenderError, SchemaError, ValidationError
 from textcompose.core.format import Target
-from textcompose.core.node import Block, Container, Content, Inline, Items, Kind, Lazy, Node, Option
+from textcompose.core.node import Block, Container, Content, Inline, Items, Kind, Lazy, Node, NodeOpts, Option
 from textcompose.core.policy import Policy
 from textcompose.core.registry import renders, resolves
 from textcompose.core.require import Require
@@ -35,6 +35,7 @@ __all__ = [
     "MarkupTranslator",
     "NestingError",
     "Node",
+    "NodeOpts",
     "Option",
     "Policy",
     "RenderError",

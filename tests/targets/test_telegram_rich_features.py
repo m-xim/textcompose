@@ -10,10 +10,8 @@ from textcompose.nodes import (
     Cell,
     Paragraph,
     Ref,
-    ReferenceOptions,
     Row,
     Table,
-    TableStyle,
 )
 from textcompose.nodes import TelegramHTML as TelegramHTMLNode
 from textcompose.targets import GitHubFlavoredMarkdown, Plain, TelegramHTML, TelegramMarkdownV2
@@ -51,7 +49,7 @@ def test_telegram_html_reference_definition() -> None:
 
 
 def test_same_button_in_text_and_row_with_rich_options() -> None:
-    button = Button("Search").with_(ButtonOpts(switch_inline_query_current_chat="query"))
+    button = Button("Search", opts=TelegramRich.button(switch_inline_query_current_chat="query"))
     inline = render(Paragraph("Go ", button), target=TelegramRich)
     expected = types.RichMessageButton(text="Search", switch_inline_query_current_chat="query")
     assert inline.blocks == [types.InputRichBlockParagraph(text=["Go ", types.RichTextButton(button=expected)])]
@@ -63,8 +61,8 @@ def test_same_button_in_text_and_row_with_rich_options() -> None:
     "button",
     [
         Button("No action"),
-        Button("Two actions", url="https://example.com").with_(ButtonOpts(callback_data="go")),
-        Button("Wrong style", url="https://example.com").with_(ButtonOpts(style="link")),
+        Button("Two actions", url="https://example.com") @ TelegramRich.button(callback_data="go"),
+        Button("Wrong style", url="https://example.com") @ TelegramRich.button(style="link"),
         Button(Bold("Unsupported formatting"), url="https://example.com"),
     ],
 )
@@ -92,13 +90,13 @@ def test_inline_button_falls_back_to_label_or_link(target) -> None:
     ],
 )
 def test_rich_button_actions(opts, field) -> None:
-    message = render(Buttons(Button("Action").with_(opts)), target=TelegramRich)
+    message = render(Buttons(Button("Action") @ opts), target=TelegramRich)
     assert message.blocks and isinstance(message.blocks[0], types.InputRichBlockButtons)
     assert getattr(message.blocks[0].buttons[0], field) is not None
 
 
 def test_table_style_and_cell_vertical_alignment() -> None:
-    table = Table(Row(Cell("data", valign="bottom"))).with_(TableStyle(bordered=True))
+    table = Table(Row(Cell("data", valign="bottom")), opts=TelegramRich.table(bordered=True))
     message = render(table, target=TelegramRich)
     assert message.blocks == [
         types.InputRichBlockTable(
@@ -118,8 +116,8 @@ def test_table_style_and_cell_vertical_alignment() -> None:
 
 def test_ref_options_reuse_ref_node_for_both_reference_roles() -> None:
     view = Paragraph(
-        Ref("note", name="n").with_(ReferenceOptions(kind="definition")),
-        Ref("link", name="n").with_(ReferenceOptions(kind="reference")),
+        Ref("note", name="n", opts=TelegramRich.ref(kind="definition")),
+        Ref("link", name="n") @ TelegramRich.ref(kind="reference"),
         Ref("anchor", name="n"),
     )
     rich = render(view, target=TelegramRich)

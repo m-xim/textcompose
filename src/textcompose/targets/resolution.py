@@ -44,5 +44,8 @@ def resolve_target(fmt: type[Target[Any]] | Target[Any] | str | None) -> Target[
         key = fmt.strip().lower()
         if found := _STRING_MODES.get(key):
             return found
-        raise ComposeError(f"Unknown target {fmt!r}; expected plain, telegram_html, gfm, or telegram_markdown_v2")
+        raise ComposeError(
+            f"Unknown target {fmt!r}; expected plain, html, telegram_html, gfm, "
+            "github_flavored_markdown, or telegram_markdown_v2"
+        )
     raise ComposeError(f"Invalid format {fmt!r}: expected Target subclass or instance")

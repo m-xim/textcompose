@@ -26,7 +26,6 @@ from textcompose.nodes.blocks.map import Map
 from textcompose.nodes.blocks.media import (
     Gallery,
     Media,
-    MediaAttrs,
     MediaKind,
 )
 from textcompose.nodes.blocks.native import Native
@@ -43,7 +42,6 @@ from textcompose.nodes.blocks.tables import (
     Table,
     TableCellKind,
     TableRowKind,
-    TableStyle,
 )
 
 __all__ = [
@@ -69,7 +67,6 @@ __all__ = [
     "ListStyle",
     "Map",
     "Media",
-    "MediaAttrs",
     "MediaKind",
     "Native",
     "Paragraph",
@@ -80,6 +77,5 @@ __all__ = [
     "Table",
     "TableCellKind",
     "TableRowKind",
-    "TableStyle",
     "Thinking",
 ]

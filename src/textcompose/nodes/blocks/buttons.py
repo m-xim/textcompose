@@ -1,6 +1,6 @@
-from typing import TYPE_CHECKING, Annotated, Any, Final
+from typing import TYPE_CHECKING, Annotated, Any, Final, Self
 
-from textcompose.core.node import Block, Container, Content, Inline, Lazy, Node
+from textcompose.core.node import Block, Container, Content, Inline, Lazy, Node, NodeOpts
 from textcompose.core.require import Require
 from textcompose.core.runtime.frame import EMPTY_FRAME, NONE_CONST, Const, Fn, Frame
 from textcompose.nodes.blocks.tables import Align
@@ -18,8 +18,9 @@ class Button(Node[Inline]):
         *,
         url: Lazy[str | None] = None,
         when: Lazy[bool] | None = None,
+        opts: NodeOpts[Self] = None,
     ) -> None:
-        super().__init__(when=when)
+        super().__init__(when=when, opts=opts)
         self.text: Final = text
         self.url: Final = url
 
@@ -35,8 +36,9 @@ class Buttons(Container[Block, Inline]):
         align: Align | None = None,
         per_row: int | None = None,
         when: Lazy[bool] | None = None,
+        opts: NodeOpts[Self] = None,
     ) -> None:
-        super().__init__(when=when)
+        super().__init__(when=when, opts=opts)
         self.buttons: Final = buttons
         self.align: Final = align
         self.per_row: Final = max(1, per_row) if per_row is not None else None

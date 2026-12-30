@@ -1,3 +1,5 @@
+from typing import Any
+
 from aiogram.types import (
     CopyTextButton,
     DisabledButton,
@@ -13,8 +15,10 @@ from textcompose.nodes.blocks import Button
 from textcompose.targets.telegram_rich.extensions import ButtonOpts
 
 
-def make_rich_button(text: RichTextUnion, url: str | None, node: Button) -> RichMessageButton:
-    options: ButtonOpts | None = Compiler.find_option(node, ButtonOpts)
+def make_rich_button(
+    text: RichTextUnion, url: str | None, node: Button, *, target: type[Any] | None = None
+) -> RichMessageButton:
+    options: ButtonOpts | None = Compiler.find_option(node, ButtonOpts, target=target)
     actions = (
         url,
         options.callback_data if options else None,

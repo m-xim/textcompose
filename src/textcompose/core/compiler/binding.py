@@ -102,7 +102,7 @@ def _bind_resolved_renderer(
                     all_const = False
                 bound_args.append((arg, sfn))
             case ArgSource.OPTION:
-                opt = compiler.find_option(node, arg.option_type)
+                opt = compiler.find_option(node, arg.option_type, target=type(compiler.fmt))
                 if opt is None and arg.default is not Parameter.empty:
                     opt = arg.default
                 ofn = compiler.fmt.compile_option(opt, compiler)

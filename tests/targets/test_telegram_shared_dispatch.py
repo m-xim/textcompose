@@ -2,7 +2,7 @@ import pytest
 
 from textcompose import render
 from textcompose.core.registry import renders
-from textcompose.nodes import Paragraph
+from textcompose.nodes import Item, List, Paragraph
 from textcompose.targets import TelegramHTML, TelegramMarkdownV2
 
 
@@ -20,3 +20,8 @@ def test_shared_renderer_keeps_node_and_target_override_priority(target):
 
     assert render(CustomParagraph("text"), target=target) == "node:text"
     assert render(CustomParagraph("text"), target=CustomTarget) == "target:text"
+
+
+def test_telegram_markdown_v2_supports_ordered_list_styles():
+    view = List(Item("First"), Item("Second", checked=True), ordered=True, style="a")
+    assert render(view, target=TelegramMarkdownV2) == "a\\. First\nb\\. \\[x\\] Second"

@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import date, datetime
 from decimal import Decimal
 from string.templatelib import Template
@@ -110,9 +110,36 @@ type Lazy[T] = T | MagicFilter | Callable[..., T]
 
 
 class Option[N_contra]:
-    """Contravariant base class for typed platform-specific node options (`node.with_(opt)`)."""
+    """Contravariant base class for typed target-specific node options (`opts=` or `node @ opt`)."""
 
+    target: ClassVar[type[Any] | None] = None
     __slots__ = ("__weakref__",)
+
+    def __init_subclass__(cls, *, target: type[Any] | None = None, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        if target is not None:
+            cls.target = target
+
+
+type NodeOpts[N] = Option[N] | Sequence[Option[N]] | None
+
+
+def normalize_options(opts: Any) -> tuple[Option[Any], ...]:
+    if opts is None:
+        return ()
+    if isinstance(opts, Option):
+        return (opts,)
+    if isinstance(opts, (tuple, list)):
+        return tuple(opts)
+    raise TypeError(f"Expected Option or sequence of Options, got {type(opts).__name__}")
+
+
+def _format_option_repr(opt: Option[Any]) -> str:
+    target = getattr(opt, "target", None)
+    rendered = repr(opt)
+    if target is not None and not rendered.startswith(f"{target.__name__}."):
+        return f"{target.__name__}.{rendered}"
+    return rendered
 
 
 class KindAlias(GenericAlias):
@@ -136,9 +163,9 @@ class Node[K: Kind]:
     _kind_override: type[Kind] | None = None
     _options: tuple[Option[Any], ...] = ()
 
-    def __init__(self, *, when: Lazy[bool] | None = None) -> None:
+    def __init__(self, *, when: Lazy[bool] | None = None, opts: NodeOpts[Any] = None) -> None:
         self.when: Final = when
-        self._options = ()
+        self._options = normalize_options(opts)
 
     def __init_subclass__(cls, *, dual_kind: bool = False, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
@@ -170,11 +197,12 @@ class Node[K: Kind]:
         """
         return compiler.renders(self, required_slots)
 
-    def with_(self, *opts: Option[Self]) -> Self:
-        """Return a new node with platform-specific typed `Option` instances attached."""
-        if not opts:
+    def __matmul__(self, opts: Option[Self] | Sequence[Option[Self]]) -> Self:
+        """Return a new node with target-specific typed `Option` instances attached (`node @ opt`)."""
+        added = normalize_options(opts)
+        if not added:
             return self
-        return clone_node(self, _options=(*self._options, *opts))
+        return clone_node(self, _options=(*self._options, *added))
 
     def with_kind(self, kind: type[Kind]) -> Self:
         """Return this node with the requested structural kind."""
@@ -266,8 +294,11 @@ class Node[K: Kind]:
 
     def __repr__(self) -> str:
         public = {k: v for k, v in vars(self).items() if not k.startswith("_") and (k != "when" or v is not None)}
-        args = ", ".join(f"{k}={v!r}" for k, v in public.items())
-        return f"{type(self).__name__}({args})"
+        parts = [f"{k}={v!r}" for k, v in public.items()]
+        if self._options:
+            opts_repr = ", ".join(_format_option_repr(opt) for opt in self._options)
+            parts.append(f"opts=({opts_repr})")
+        return f"{type(self).__name__}({', '.join(parts)})"
 
 
 def is_inline_node(node: Node[Any]) -> TypeGuard[Node[Inline]]:

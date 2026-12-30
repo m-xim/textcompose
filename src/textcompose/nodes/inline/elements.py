@@ -3,11 +3,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
-from typing import Annotated, Any, Final, Literal
+from typing import Annotated, Any, Final, Literal, Self
 
 from textcompose.core.errors import ComposeError
 from textcompose.core.format import Target
-from textcompose.core.node import Content, Inline, Kind, Lazy, Node, Option
+from textcompose.core.node import Content, Inline, Kind, Lazy, Node, NodeOpts, Option
 from textcompose.core.registry import renders
 from textcompose.core.require import Require
 
@@ -15,8 +15,13 @@ from textcompose.core.require import Require
 class Text(Node[Inline]):
     """Plain inline concatenation node."""
 
-    def __init__(self, *content: Content[Inline], when: Lazy[bool] | None = None) -> None:
-        super().__init__(when=when)
+    def __init__(
+        self,
+        *content: Content[Inline],
+        when: Lazy[bool] | None = None,
+        opts: NodeOpts[Self] = None,
+    ) -> None:
+        super().__init__(when=when, opts=opts)
         self.content: Final = content
 
     @renders(Target)
@@ -176,8 +181,9 @@ class Ref(Node[Inline]):
         *content: Annotated[Content[Inline], Require()],
         name: Lazy[str],
         when: Lazy[bool] | None = None,
+        opts: NodeOpts[Self] = None,
     ) -> None:
-        super().__init__(when=when)
+        super().__init__(when=when, opts=opts)
         self.content: Final = content
         self.name: Final = name
 

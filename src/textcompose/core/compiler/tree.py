@@ -158,13 +158,38 @@ class Compiler:
         )
 
     @staticmethod
-    def find_option[T](node: Node[Any], opt_type: type[T] | None) -> T | None:
+    def find_option[T](
+        node: Node[Any],
+        opt_type: type[T] | None,
+        target: type[Target[Any]] | None = None,
+    ) -> T | None:
         if opt_type is None or not node._options:
             return None
+        if target is None:
+            for opt in reversed(node._options):
+                if isinstance(opt, opt_type):
+                    return opt
+            return None
+
+        mro = target.__mro__
+        best: Any = None
+        best_rank: int | None = None
         for opt in reversed(node._options):
-            if isinstance(opt, opt_type):
-                return opt
-        return None
+            if not isinstance(opt, opt_type):
+                continue
+            opt_target = getattr(opt, "target", None)
+            if opt_target is None:
+                rank = len(mro)
+            elif issubclass(target, opt_target):
+                rank = mro.index(opt_target)
+            else:
+                continue
+            if best_rank is None or rank < best_rank:
+                best = opt
+                best_rank = rank
+                if rank == 0:
+                    break
+        return best
 
     def compile_root(self, root: Any) -> Fn:
         if (static := self.fmt.compile_static_root(root, self.policy)) is not None:

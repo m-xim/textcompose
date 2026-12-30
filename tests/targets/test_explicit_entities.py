@@ -23,20 +23,20 @@ from textcompose.targets.telegram_rich import TelegramRich
     ],
 )
 def test_explicit_entity_resolves_dynamic_visible_text_and_value(kind, model, field, value) -> None:
-    node = Text(D.label).with_(EntityOptions(kind=kind, value=D.value))
+    node = Text(D.label, opts=TelegramRich.entity(kind=kind, value=D.value))
     result = render(Paragraph(node), {"label": "visible", "value": value}, target=TelegramRich)
     assert result.blocks == [types.InputRichBlockParagraph(text=model(text="visible", **{field: value}))]
 
 
 @pytest.mark.parametrize("target", [Plain, TelegramHTML, TelegramMarkdownV2, GitHubFlavoredMarkdown])
 def test_unsupported_target_rejects_explicit_entity(target) -> None:
-    node = Text("#python").with_(EntityOptions(kind=EntityKind.HASHTAG, value="python"))
+    node = Text("#python", opts=EntityOptions(kind=EntityKind.HASHTAG, value="python"))
     with pytest.raises(ComposeError, match="cannot preserve explicit text entities"):
         render(node, target=target)
     assert render(Text("#python"), target=target)
 
 
 def test_explicit_entity_rejects_non_string_dynamic_value() -> None:
-    node = Text("visible").with_(EntityOptions(kind=EntityKind.HASHTAG, value=D.value))
+    node = Text("visible") @ TelegramRich.entity(kind=EntityKind.HASHTAG, value=D.value)
     with pytest.raises(ComposeError, match="entity value must be a string"):
         render(node, {"value": 42}, target=TelegramRich)

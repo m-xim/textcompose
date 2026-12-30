@@ -1,8 +1,7 @@
-from dataclasses import dataclass
-from typing import TYPE_CHECKING, Annotated, Final, Literal
+from typing import TYPE_CHECKING, Annotated, Final, Literal, Self
 
 from textcompose.core.errors import ComposeError
-from textcompose.core.node import Block, Container, Content, Inline, Lazy, Node, Option
+from textcompose.core.node import Block, Container, Content, Inline, Lazy, Node, NodeOpts
 from textcompose.core.require import Require
 from textcompose.core.runtime.frame import NONE_CONST, Fn
 
@@ -23,8 +22,9 @@ class Media(Node[Block]):
         kind: MediaKind = "auto",
         caption: Content[Inline] = None,
         when: Lazy[bool] | None = None,
+        opts: NodeOpts[Self] = None,
     ) -> None:
-        super().__init__(when=when)
+        super().__init__(when=when, opts=opts)
         self.src: Final = src
         self.kind: Final[MediaKind] = kind
         self.caption: Final = caption
@@ -38,15 +38,6 @@ class Media(Node[Block]):
         return compiler.compile_renders(self, {"src": src_fn, "kind": kind_fn, "caption": cap_fn})
 
 
-@dataclass(frozen=True, slots=True)
-class MediaAttrs(Option[Media]):
-    """Optional media attribution and dimensions, interpreted by each target."""
-
-    credit: Lazy[str | None] = None
-    width: Lazy[int | None] = None
-    height: Lazy[int | None] = None
-
-
 class Gallery(Container[Block, Block]):
     """Media gallery (`layout='collage' | 'slideshow'`)."""
 
@@ -58,8 +49,9 @@ class Gallery(Container[Block, Block]):
         layout: Literal["collage", "slideshow"] = "collage",
         caption: Content[Inline] = None,
         when: Lazy[bool] | None = None,
+        opts: NodeOpts[Self] = None,
     ) -> None:
-        super().__init__(when=when)
+        super().__init__(when=when, opts=opts)
         self.media: Final = media
         self.layout: Final = layout
         self.caption: Final = caption

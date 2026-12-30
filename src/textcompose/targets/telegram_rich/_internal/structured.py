@@ -20,15 +20,14 @@ from textcompose.nodes.blocks import (
     Gallery,
     Map,
     Media,
-    MediaAttrs,
     Table,
-    TableStyle,
 )
 from textcompose.nodes.blocks._internal.table_types import RenderedCell
 from textcompose.targets.telegram_rich._internal.buttons import make_rich_button
 from textcompose.targets.telegram_rich._internal.media import render_media
 from textcompose.targets.telegram_rich.extensions import (
     MediaOpts,
+    TableOpts,
 )
 
 
@@ -38,7 +37,7 @@ class RichStructuredRenders:
         self,
         children: list[list[RenderedCell]],
         caption: RichTextUnion | None,
-        opts: TableStyle | None = None,
+        opts: TableOpts | None = None,
     ) -> InputRichBlockTable:
         rich_rows = [
             [
@@ -64,21 +63,14 @@ class RichStructuredRenders:
 
     @resolves(MediaOpts)
     def resolve_media_options(self, opts: MediaOpts, compiler: Compiler) -> Fn:
-        spoiler = compiler.compile_raw(opts.spoiler)
+        spoiler, credit, width, height = (
+            compiler.compile_raw(value) for value in (opts.spoiler, opts.credit, opts.width, opts.height)
+        )
 
         def resolved(frame: Frame) -> MediaOpts:
-            return MediaOpts(spoiler(frame))
+            return MediaOpts(spoiler(frame), credit(frame), width(frame), height(frame))
 
-        return compiler.fold(resolved, spoiler)
-
-    @resolves(MediaAttrs)
-    def resolve_media_attrs(self, attrs: MediaAttrs, compiler: Compiler) -> Fn:
-        credit, width, height = (compiler.compile_raw(value) for value in (attrs.credit, attrs.width, attrs.height))
-
-        def resolved(frame: Frame) -> MediaAttrs:
-            return MediaAttrs(credit(frame), width(frame), height(frame))
-
-        return compiler.fold(resolved, credit, width, height)
+        return compiler.fold(resolved, spoiler, credit, width, height)
 
     @renders(Media)
     def render_media(
@@ -87,9 +79,8 @@ class RichStructuredRenders:
         kind: str,
         caption: RichTextUnion | None,
         opts: MediaOpts | None = None,
-        attrs: MediaAttrs | None = None,
     ) -> InputRichBlockUnion:
-        return render_media(src, kind, caption, opts, attrs)
+        return render_media(src, kind, caption, opts)
 
     @renders(Gallery)
     def render_gallery(
@@ -115,7 +106,7 @@ class RichStructuredRenders:
         align: str | None,
         per_row: int | None,
     ) -> list[InputRichBlockButtons]:
-        rich_btns = [make_rich_button(label, url, node) for label, url, node in buttons]
+        rich_btns = [make_rich_button(label, url, node, target=type(self)) for label, url, node in buttons]
         per_row = min(per_row, 8) if per_row is not None else 8
         return [
             InputRichBlockButtons(buttons=rich_btns[i : i + per_row], align=align)

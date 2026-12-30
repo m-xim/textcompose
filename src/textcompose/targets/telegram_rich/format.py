@@ -1,6 +1,6 @@
 from datetime import datetime
 from pathlib import PurePosixPath
-from typing import Any
+from typing import Any, Literal
 
 from aiogram.types import (
     InputMediaAnimation,  # noqa: F401
@@ -20,17 +20,21 @@ from aiogram.types import (
     InputRichBlockVideo,  # noqa: F401
     InputRichBlockVoiceNote,  # noqa: F401
     InputRichMessage,
+    LoginUrl,
     RichText,
     RichTextDateTime,
     RichTextUnion,
+    SwitchInlineQueryChosenChat,
+    WebAppInfo,
 )
 
 from textcompose.core.errors import ComposeError, LimitError  # noqa: F401
 from textcompose.core.format import Target
-from textcompose.core.node import Kind, Node
+from textcompose.core.node import Kind, Lazy, Node
 from textcompose.core.policy import Policy
 from textcompose.core.registry import renders
 from textcompose.core.runtime.frame import Frame
+from textcompose.nodes.inline import EntityKind, EntityOptions, ReferenceOptions
 from textcompose.targets.telegram_rich._internal.blocks import RichBlockRenders
 from textcompose.targets.telegram_rich._internal.inline import RichInlineRenders
 from textcompose.targets.telegram_rich._internal.stream import (
@@ -45,6 +49,7 @@ from textcompose.targets.telegram_rich.budget import (
     count_rich_message_chars,
     enforce_rich_budget,
 )
+from textcompose.targets.telegram_rich.extensions import ButtonOpts, MediaOpts, TableOpts
 from textcompose.targets.telegram_rich.policy import TELEGRAM_RICH_POLICY
 
 
@@ -143,5 +148,61 @@ class TelegramRich(RichInlineRenders, RichBlockRenders, RichStructuredRenders, T
 
     # --- Inline Semantic Nodes ---
 
+    # --- Typed Target Option Factories ---
+    @staticmethod
+    def media(
+        *,
+        spoiler: Lazy[bool] = False,
+        credit: Lazy[str | None] = None,
+        width: Lazy[int | None] = None,
+        height: Lazy[int | None] = None,
+    ) -> MediaOpts:
+        return MediaOpts(spoiler=spoiler, credit=credit, width=width, height=height)
 
+    @staticmethod
+    def button(
+        *,
+        callback_data: str | None = None,
+        copy_text: str | None = None,
+        switch_inline_query: str | None = None,
+        style: str | None = None,
+        web_app: WebAppInfo | None = None,
+        login_url: LoginUrl | None = None,
+        switch_inline_query_current_chat: str | None = None,
+        switch_inline_query_chosen_chat: SwitchInlineQueryChosenChat | None = None,
+        disabled: bool = False,
+    ) -> ButtonOpts:
+        return ButtonOpts(
+            callback_data=callback_data,
+            copy_text=copy_text,
+            switch_inline_query=switch_inline_query,
+            style=style,
+            web_app=web_app,
+            login_url=login_url,
+            switch_inline_query_current_chat=switch_inline_query_current_chat,
+            switch_inline_query_chosen_chat=switch_inline_query_chosen_chat,
+            disabled=disabled,
+        )
+
+    @staticmethod
+    def table(
+        *,
+        compact: bool = False,
+        striped: bool = False,
+        bordered: bool = False,
+    ) -> TableOpts:
+        return TableOpts(compact=compact, striped=striped, bordered=bordered)
+
+    @staticmethod
+    def entity(*, kind: EntityKind, value: Lazy[str]) -> EntityOptions[Lazy[str]]:
+        return EntityOptions(kind=kind, value=value)
+
+    @staticmethod
+    def ref(*, kind: Literal["anchor", "definition", "reference"] = "anchor") -> ReferenceOptions:
+        return ReferenceOptions(kind=kind)
+
+
+MediaOpts.target = TelegramRich
+ButtonOpts.target = TelegramRich
+TableOpts.target = TelegramRich
 TelegramRich._default_instance = TelegramRich()
