@@ -1,11 +1,14 @@
 from __future__ import annotations
 
-from collections.abc import Callable
+import operator
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any
 
 from magic_filter import MagicFilter
+from magic_filter.exceptions import RejectOperations
+from magic_filter.operations import BaseOperation, ImportantCombinationOperation
 
 Env = SimpleNamespace
 
@@ -17,23 +20,45 @@ class Loop:
     parent: Loop | None = None
 
 
+class _MappingAttribute(BaseOperation):
+    __slots__ = ("name",)
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+    def resolve(self, value: Any, initial_value: Any) -> Any:
+        if isinstance(value, Mapping):
+            try:
+                return value[self.name]
+            except KeyError as exc:
+                raise RejectOperations from exc
+        try:
+            return getattr(value, self.name)
+        except AttributeError as exc:
+            raise RejectOperations from exc
+
+
 class ComposeFilter(MagicFilter):
-    __slots__ = ("__weakref__", "is_context")
+    __slots__ = ("__weakref__",)
 
     __hash__ = object.__hash__
 
-    def __init__(self, *, operations: tuple[Any, ...] = (), is_context: bool = False) -> None:
-        super().__init__(operations=operations)
-        self.is_context = is_context
+    def __getattr__(self, item: str) -> ComposeFilter:
+        if item.startswith("_"):
+            raise AttributeError(f"{type(self).__name__!r} object has no attribute {item!r}")
+        return self._extend(_MappingAttribute(item))  # type: ignore[return-value]
 
-    def _extend(self, operation: Any) -> ComposeFilter:
-        return type(self)(operations=(*self._operations, operation), is_context=self.is_context)
-
-    def _replace_last(self, operation: Any) -> ComposeFilter:
-        return type(self)(operations=(*self._operations[:-1], operation), is_context=self.is_context)
-
-    def _exclude_last(self) -> ComposeFilter:
-        return type(self)(operations=self._operations[:-1], is_context=self.is_context)
+    def __or__(self, other: Any) -> ComposeFilter:
+        return self._extend(
+            ImportantCombinationOperation(
+                right=other,
+                combinator=lambda left, right: (
+                    operator.or_(left, right)
+                    if isinstance(left, (int, set, frozenset, dict)) and isinstance(right, (int, set, frozenset, dict))
+                    else (left or right)
+                ),
+            )
+        )  # type: ignore[return-value]
 
     def __rand__(self, other: Any) -> Any:
         if type(other) in (tuple, list, dict):
@@ -44,9 +69,9 @@ class ComposeFilter(MagicFilter):
         return super().__rand__(other)
 
 
-C = ComposeFilter(is_context=True)
-D = ComposeFilter()
-L = C.attr_("loop")
+C = ComposeFilter()
+D = C.data
+L = C.loop
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,6 +82,7 @@ class Frame:
     draft: bool = False
     target: type | None = None
     format: Any = None
+    _slots: tuple[Any, ...] = ()
 
     def with_loop(self, item: Any, index: int) -> Frame:
         return Frame(
@@ -66,6 +92,18 @@ class Frame:
             draft=self.draft,
             target=self.target,
             format=self.format,
+            _slots=self._slots,
+        )
+
+    def with_slots(self, slots: tuple[Any, ...]) -> Frame:
+        return Frame(
+            data=self.data,
+            env=self.env,
+            loop=self.loop,
+            draft=self.draft,
+            target=self.target,
+            format=self.format,
+            _slots=slots,
         )
 
 
