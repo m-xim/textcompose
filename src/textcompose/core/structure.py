@@ -1,6 +1,7 @@
 from typing import Any
 
 from textcompose.core.node import Block, Inline, Kind, Node
+from textcompose.core.schema import SlotRole
 
 
 def infer_node_kinds(node: Node[Any]) -> set[type[Kind]]:
@@ -9,10 +10,10 @@ def infer_node_kinds(node: Node[Any]) -> set[type[Kind]]:
         return {kind}
     kinds: set[type[Kind]] = set()
     for slot_name, spec in type(node).schema.items():
-        if spec.role == "param":
+        if spec.role is SlotRole.PARAM:
             continue
         raw = getattr(node, slot_name)
-        children = raw if spec.role in ("children", "items") else (raw,)
+        children = raw if spec.role in (SlotRole.CHILDREN, SlotRole.ITEMS) else (raw,)
         for child in children:
             kinds |= infer_structural_kinds(child)
     return kinds

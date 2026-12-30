@@ -9,7 +9,7 @@ from textcompose.core.compiler.slots import compile_slot
 from textcompose.core.errors import ComposeError
 from textcompose.core.node import Node, Option
 from textcompose.core.require import Require
-from textcompose.core.runtime.frame import NONE_CONST, Const, Fn, Frame, normalize_empty
+from textcompose.core.runtime.frame import NONE_CONST, Const, Fn, normalize_empty
 from textcompose.core.schema import ArgBinding, ArgSource, BindingPlan, RenderSide, build_binding_plan
 
 if TYPE_CHECKING:
@@ -128,9 +128,6 @@ def _bind_resolved_renderer(
         return NONE_CONST if value is None else Const(value)
 
     bound_slot_names = {arg.name for arg, _ in bound_args if arg.source is ArgSource.SLOT}
-    has_unbound_req = any(
-        name not in bound_slot_names and not isinstance(slot_fns[name], Const) for name in requirements
-    )
 
     return _build_shape_cached_binder(impl, requirements, bound_slot_names, bound_args, slot_fns)
 

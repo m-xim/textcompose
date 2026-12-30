@@ -20,13 +20,12 @@ def prepare(specs: list[tuple[SlotSpec, Fn]]) -> tuple[dict[str, Fn], Callable[[
     dynamic_list: list[tuple[Any, Fn]] = []
 
     for spec, fn in specs:
-        if isinstance(fn, Const) and not failed:
+        if spec.require is None or (isinstance(fn, Const) and not failed):
             slots[spec.name] = fn
         else:
             idx = len(dynamic_list)
             slots[spec.name] = RequiredValue(idx)
-            if spec.require is not None:
-                dynamic_list.append((spec.require, fn))
+            dynamic_list.append((spec.require, fn))
 
     dynamic = tuple(dynamic_list)
 

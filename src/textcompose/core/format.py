@@ -60,6 +60,9 @@ class Target[Out](ABC):
     def apply_limits(self, result: Out, policy: Policy) -> Out:
         return result
 
+    def compile_static_root(self, root: Any, policy: Policy) -> Out | None:
+        return None
+
     def detect_media_kind(self, src: str, declared: str = "auto") -> str:
         return detect_media_kind(src, declared)
 
