@@ -1,193 +1,261 @@
 # TextCompose
 
-[![PyPI version](https://img.shields.io/pypi/v/textcompose?color=blue)](https://pypi.org/project/textcompose)
-[![License](https://img.shields.io/github/license/m-xim/textcompose.svg)](/LICENSE)
-[![Tests Status](https://github.com/m-xim/textcompose/actions/workflows/tests.yml/badge.svg)](https://github.com/m-xim/textcompose/actions)
-[![Release Status](https://github.com/m-xim/textcompose/actions/workflows/release.yml/badge.svg)](https://github.com/m-xim/textcompose/actions)
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/m-xim/textcompose)
+Compose reusable messages in Python, fill them with data, and render them as plain text, Telegram HTML, Telegram MarkdownV2, GitHub Flavored Markdown, or Telegram Rich Messages.
 
-**TextCompose** is a Python library for creating dynamic, structured text templates with an intuitive, component-based approach. Inspired by [aiogram-dialog](https://github.com/Tishka17/aiogram_dialog).
+TextCompose’s declarative message composition is inspired by [aiogram-dialog](https://github.com/Tishka17/aiogram_dialog).
 
-<br>
+> 🚧 **v2 alpha:** This version is in active development and is not published on PyPI yet. The API may change before release. Install the alpha from GitHub using the command below.
 
-## ✨ Features
+## 📦 Install
 
-- 🧱 Flexible text composition from components
-- 🔀 Conditional rendering support (`when`)
-- 🔁 Grouping and repeating blocks
-- 🎨 Formatting via f-string and Jinja2
-- 🔌 Easily extensible with new components
-
-## 🚀 Installation
+After the stable release is published to PyPI:
 
 ```bash
 uv add textcompose
-# or
-pip install textcompose
 ```
 
-## 🧩 Components Overview
+Install the current v2 alpha from GitHub:
 
-### General
+```bash
+uv add "textcompose @ git+https://github.com/m-xim/textcompose@v2"
+```
 
-- `Template` — main class for combining and rendering components
+Install optional features with extras:
 
+```bash
+uv add "textcompose[aiogram,jinja] @ git+https://github.com/m-xim/textcompose@v2"
+```
 
-### Elements
-`Element` — abstract base class for all element components
+Extras: `aiogram` (Telegram formats and Rich), `aiogram-dialog`, `jinja`, `maxo`, `sulguk`.
+Requires Python 3.14+.
 
-- `Text` — static text.
-- `Format` — dynamic python f-string formatting
-- `Jinja` — Jinja2 template rendering
-- [`ProgressBar`](#progressbar) — show progress visually
-
-### Containers
-`Container` — abstract base class for all container components
-
-- `Group` — group children with custom separators.
-- `List` — repeat templates for each item in a collection.
-
-### Logic Components
-`Logic` — abstract base class for all container components
-
-- `If` — conditionally show different blocks (use `if_`, `then_`, `else_`)
-
-> [!TIP]
-> All components support the `when` parameter for conditional display (value, expression, function, or magic_filter).
-
-## ⚡️ How to Use
-
-All usage examples can be found in the [`example`](./example) folder.
-
-### Quick Start
-See how easy it is to build structured, interactive text blocks:
+## ⚡ First message
 
 ```python
-from magic_filter import F
+import textcompose as tc
+from textcompose import nodes as n, targets as t
 
-from textcompose import Template
-from textcompose.containers import Group, List
-from textcompose.elements import Format, Jinja, Text
-from textcompose.logics import If
+view = n.Doc(
+    n.H1("Profile"),
+    n.Paragraph("Hello, ", n.Bold(tc.D.name), "!"),
+    n.Paragraph(n.Field("City", tc.D.city)),
+)
+data = {"name": "Alice", "city": "Berlin"}
 
-template = Template(
-    Format("Hello, {name}!"),
-    Format("Status: {status}"),  # or `lambda ctx: f"Status: {ctx['status']}"` with function
-    If(
-        F["notifications"] > 0,  # `if_`: condition to check if there are notifications
-        Format("You have {notifications} new notifications."),  # `then_`: content to render if condition is True
-        Format("You not have new notifications."),  # `else_`: content to render if condition is False
+print(tc.render(view, data))
+print(tc.render(view, data, target=t.TelegramHTML))
+```
+
+`tc.D` creates a data lookup. It supports mapping keys and object attributes. Nodes describe content; the target controls escaping, formatting, and output type.
+
+## 🧱 Compose content
+
+### Inline text and blocks
+
+Inline nodes format text; block nodes arrange a document:
+
+```python
+view = n.Doc(
+    n.H2("Order ", n.Code(tc.D.id)),
+    n.Paragraph("Status: ", n.Bold(tc.D.status)),
+    n.Quote(n.Paragraph(tc.D.note)),
+    n.Divider(),
+    n.Footer("Updated just now"),
+)
+```
+
+Common inline nodes: `Text`, `Bold`, `Italic`, `Underline`, `Strike`, `Code`, `Link`, `Spoiler`, `Mention`, `Emoji`, `Math`, `Field`, `Tr`, `Format`, `Join`, `Opt`. Common blocks: `Doc`, `Paragraph`, `Heading`/`H1`…`H6`, `Section`, `List`, `Table`, `Quote`, `CodeBlock`, `Media`, `Gallery`, `Button`, `Buttons`.
+
+### Conditions and alternatives
+
+Set `when=` on a node, or use `If` / `Switch` for branches:
+
+```python
+view = n.Doc(
+    n.Paragraph("Admin tools", when=tc.D.is_admin),
+    n.If(tc.D.paid, n.Bold("Paid"), "Free"),
+    n.Switch(tc.D.status, {
+        "ready": "Ready to ship",
+        "held": "On hold",
+    }, default="Unknown status"),
+)
+```
+
+`when` must evaluate to true for a node to render. `If(condition, yes, no)` renders one branch; `Switch(value, cases, default=...)` selects by key.
+
+### Loops
+
+Use `For` to render each item. `tc.L.item` is the current item and `tc.L.index` is its zero-based index:
+
+```python
+view = n.For(tc.D.items)[tc.L.index + 1, ". ", n.Bold(tc.L.item.name)]
+print(tc.render(view, {"items": [{"name": "Tea"}, {"name": "Coffee"}]}))
+```
+
+Set `mode="list"` to produce a list, `mode="blocks"` for multiple blocks per item, `limit=` to cap iterations, and `more=` to show a remainder message.
+
+### Lists, fields, and tables
+
+Python containers have structural meaning in content positions:
+
+```python
+view = n.Doc(
+    {"Name": tc.D.name, "City": tc.D.city},  # labeled fields
+    ["Bread", "Milk", n.Bold("Coffee")],     # bulleted list
+    n.Table(
+        ("Apples", 3),
+        ("Pears", 2),
+        headers=("Item", "Qty"),
     ),
-    Group(
-        Jinja("\nTotal messages {{ messages|length }}:"),
-        List(
-            Format("Time - {item[time]}:"),
-            Format("-  {item[text]}"),
-            sep="\n",  # `sep`: separator between list items
-            inner_sep="\n",  # `inner_sep`: separator between parts of a single item
-            getter=lambda ctx: ctx["messages"],  # `getter`: function or F to extract the list of messages from context
-        ),
-        sep="\n",  # `sep`: separator between children of Group
-        when=F["messages"].len() > 0,  # `when`: show this block only if there are messages
-    ),
-    Text("\nThank you for using our service!"),  # or "Recent messages:" without class
 )
-
-context = {
-    "name": "Alexey",
-    "status": "Online",
-    "notifications": 2,
-    "messages": [
-        {"text": "Your package has been delivered.", "time": "09:15"},
-        {"text": "Reminder: meeting tomorrow at 10:00.", "time": "18:42"},
-    ],
-}
-
-print(template.render(context))
 ```
 
-**Output:**
-```
-Hello, Alexey!
-Status: Online
-You have 2 new notifications.
+Tuples group inline or block content without adding a wrapper. For full control, use `n.List`, `n.Item(checked=...)`, `n.Table`, `n.Row`, and `n.Cell(align=..., valign=...)`. Table support and styling vary by target.
 
-Total messages 2:
-Time - 09:15:
--  Your package has been delivered.
-Time - 18:42:
--  Reminder: meeting tomorrow at 10:00.
-
-Thank you for using our service!
-```
-
-### ProgressBar
-
-The `ProgressBar` component renders a textual progress bar. It supports various styles, customizable width, templates, and dynamic values.
-
-#### Usage
+### Composition operators
 
 ```python
-from textcompose.elements import ProgressBar
-
-bar = ProgressBar(
-    current=42,  # `current`: Current progress value
-    total=100,  # `total`: Total value for the progress bar
-    width=20,  # `width`: Number of characters in the bar.
-    style="symbol_square",  # `style`: Style (string — built-in style name, or `ProgressBarStyle` object).
-)
-print(bar.render({}))
+greeting = "Hello, " + n.Bold(tc.D.name) + "!"       # compose in order
+details = n.Paragraph(tc.D.city) & tc.D.show_details  # render only when true
+label = (n.Text(tc.D.nickname) | n.Text(tc.D.name) | "Guest")  # first non-empty value
 ```
 
-**Output:**
-```
-[■■■■■■■■        ] 42%
-```
+`+` groups content, `&` applies a condition, and `|` chooses the first non-empty rendered result. `None`, empty strings, lists, and tuples are empty; `0` and `False` are values.
 
-#### Styles
-
-Built-in styles are listed in the `PROGRESS_BAR_STYLES` dictionary (see [`textcompose/styles/progress_bar.py`](./textcompose/styles/progress_bar.py)). Examples:
-
-- `"symbol_square"`: `[■■■■■     ]`
-- `"symbol_classic"`: `[#####-----]`
-- `"emoj_square"`: `🟩🟩🟩⬜⬜⬜`
-- `"emoji_circle"`: `🟢🟢⚪⚪⚪`
-
-You can create a custom style using `ProgressBarStyle`:
+## 🎨 Targets and limits
 
 ```python
-from textcompose.styles import ProgressBarStyle
-from textcompose.elements import ProgressBar
+from textcompose import targets as t
 
+tc.render(view, data)                                  # Plain; default
+tc.render(view, data, target=t.TelegramHTML)           # Telegram HTML
+tc.render(view, data, target=t.TelegramMarkdownV2)     # Telegram MarkdownV2
+tc.render(view, data, target=t.GitHubFlavoredMarkdown) # GFM
+```
 
-custom_style = ProgressBarStyle(
-    left="<", fill="*", empty="-", right=">", template="{percent} {left}{bar}{right}"
+`TelegramHTML` and `TelegramMarkdownV2` expose `parse_mode`. Install `aiogram` for Telegram MarkdownV2 decoration and Telegram Rich. `TelegramRich` returns `aiogram.types.InputRichMessage`; Rich supports native blocks such as media and buttons. A feature may have a plain text or anchor fallback on other targets, or be unsupported.
+
+Configure output limits with a target policy:
+
+```python
+short = t.Plain(policy=tc.Policy(max_chars=120, limit_mode="truncate"))
+text = tc.render(view, data, target=short)
+```
+
+`limit_mode` is `strict` (raise `LimitError`), `truncate`, or `ignore`. Text targets accept `max_chars`; Telegram Rich accepts `max_blocks`. Zero means unlimited. Truncation may remove formatting or links depending on target.
+
+## ♻️ Compile and reuse
+
+`render` compiles and evaluates in one call. Keep a renderer when the same view is used repeatedly:
+
+```python
+renderer = tc.compile(view, target=t.TelegramHTML)
+first = renderer({"name": "Alice"})
+second = renderer({"name": "Bob"})
+```
+
+Alternatively, pass `cache=True` to `render` for a stable node tree and stable target/policy. Rebuild the tree or call `tc.clear_cache(view)` after changing compile-time inputs. A compiled renderer keeps its compiled behavior.
+
+## 🧰 Templates and translations
+
+### Python format strings
+
+```python
+view = n.Format("Hello, {name}! You have {count} alerts.")
+print(tc.render(view, {"name": "Ada", "count": 2}))
+```
+
+### Jinja
+
+Install `textcompose[jinja]` for `Jinja` and `JinjaTemplate`:
+
+```python
+from jinja2 import Environment
+
+view = n.Jinja("Hello, {{ name }}!", environment=Environment())
+print(tc.render(view, {"name": "Ada"}))
+```
+
+`JinjaTemplate` loads a named template from the environment's loader. Text mode escapes the result for the selected target; `markup="html"` requires an HTML target. Async environments are not supported.
+
+### Translations
+
+Pass a translator as a render keyword argument. It must provide `get(key, **params)` or be callable:
+
+```python
+view = n.Tr("greeting", name=tc.D.name)
+text = tc.render(view, {"name": "Ada"}, i18n=translator)
+```
+
+## 📲 Telegram Rich and integrations
+
+### Telegram Rich
+
+```python
+from textcompose.targets.telegram_rich import TelegramRich
+
+view = n.Doc(
+    n.Paragraph("Your photo"),
+    n.Media(tc.D.photo, caption=tc.D.caption),
+    n.Buttons(n.Button("Open", url=tc.D.url)),
 )
-bar = ProgressBar(current=7, total=10, width=10, style=custom_style)
-print(bar.render({}))
+message = tc.render(view, data, target=TelegramRich)
+await bot.send_rich_message(chat_id=chat_id, rich_message=message)
 ```
 
-**Output:**
+Attach `MediaOpts` or `ButtonOpts` from `textcompose.targets.telegram_rich.extensions` for Telegram-specific options. Use `n.Native(aiogram_model, **fields)` when a Rich block is not covered by a built-in node. `n.Thinking` is available for draft messages (`renderer(data, draft=True)`).
+
+### Framework adapters
+
+| Extra | Entry point | Use |
+| --- | --- | --- |
+| `aiogram-dialog` | `textcompose.integrations.aiogram_dialog.ComposeText` | TextCompose view as a dialog text widget |
+| `aiogram-i18n` | `n.Tr(...)` with `I18nContext` | aiogram-i18n translations in TextCompose views |
+| `maxo` | `textcompose.integrations.maxo.ComposeText` | View in maxo windows and button labels |
+| `sulguk` | `textcompose.integrations.sulguk.SulgukHTML` | HTML with Telegram text entities through Sulguk middleware |
+
+Dialog adapters render strings, not Telegram Rich. Pass framework services through the render environment; `tc.C.env` exposes those values to filters.
+
+`n.Tr` accepts aiogram-i18n's `I18nContext` directly because it provides `get(key, **params)`. Fluent translations can contain Telegram MarkdownV2 markup; wrap the translation in `n.TelegramMarkdownV2` to parse that markup into TextCompose formatting nodes. The same view can then render to MarkdownV2 text or Telegram Rich objects:
+
+```ftl
+notice = Check **{ $name }** before continuing.
 ```
-70% <*******--->
+
+```python
+view = n.TelegramMarkdownV2(n.Tr("notice", name=tc.D.name))
+
+# In an aiogram handler receiving `i18n: I18nContext`:
+rich_message = tc.render(view, {"name": "Ada"}, target=TelegramRich, i18n=i18n)
+await bot.send_rich_message(chat_id=message.chat.id, rich_message=rich_message)
 ```
 
-##### Template
+`TelegramRich` represents the marked text as a bold rich-text object, so no Markdown escape characters reach the sent message. For string output, render with `TelegramMarkdownV2` target and set the matching Telegram parse mode.
 
-The `template` parameter in the style allows you to customize the output string. Available placeholders:
-- `{left}` — left border
-- `{bar}` — the bar itself (filled + empty part)
-- `{right}` — right border
-- `{percent}` — percent complete (e.g., `42%`)
-- `{total}` — maximum value
-- `{current}` — current value
+## 🧩 Extend TextCompose
 
-## 🤝 Contributing
+Import public contracts from `textcompose.ext` and register target handlers with `@renders`:
 
-💡 Ideas? Issues? PRs are welcome!<br>
-Open an issue or pull request to help TextCompose get even better.
+```python
+from textcompose.ext import Inline, Node, renders
+from textcompose.targets import Plain
 
-<br>
+class Badge(Node[Inline]):
+    def __init__(self, label: str) -> None:
+        super().__init__()
+        self.label = label
 
-> **Ready to supercharge your text formatting?<br>**
-> **Try TextCompose today and make your bots, reports, and notifications shine! ✨**
+    @renders(Plain)
+    def render_plain(self) -> str:
+        return f"[{self.label}]"
+```
+
+Custom computed nodes can implement `Node.compile`; use `Compiler.map` to bind expressions and format output. See [textcompose.ext](src/textcompose/ext.py) for the public extension types.
+
+## 🛠 Development
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, checks, and project layout.
+
+## 📄 License
+
+[Apache-2.0](LICENSE)
