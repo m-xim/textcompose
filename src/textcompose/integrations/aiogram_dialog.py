@@ -36,12 +36,15 @@ class ComposeText(Text):
         if self.renderer.is_constant and type(data) is dict:
             result = self.renderer(data)
         else:
+            middleware_data = manager.middleware_data
+            jinja_env = middleware_data.get("jinja_env", middleware_data.get("DialogsJinjaEnvironment"))
             result = self.renderer(
                 data,
                 i18n=data.get("i18n"),
                 translator=data.get("translator"),
                 dialog_manager=manager,
-                middleware_data=manager.middleware_data,
+                middleware_data=middleware_data,
+                jinja_env=jinja_env,
             )
         if not isinstance(result, str):
             raise TypeError("ComposeText requires a format that renders a string")

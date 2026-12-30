@@ -34,7 +34,7 @@ def test_sulguk_preserves_preformatted_newlines() -> None:
 
 def test_dialog_widget_with_sulguk_middleware() -> None:
     widget = ComposeText(Paragraph("Hello ", Bold(D.name), "\nNext"), target=SulgukHTML)
-    markup = asyncio.run(widget.render_text({"name": "Ada"}, Mock()))
+    markup = asyncio.run(widget.render_text({"name": "Ada"}, Mock(middleware_data={})))
     method = SendMessage(chat_id=123, text=markup, parse_mode="sulguk")
     bot = Bot("123:TEST")
     middleware = AiogramSulgukMiddleware()
