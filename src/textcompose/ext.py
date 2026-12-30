@@ -6,7 +6,7 @@ from textcompose.core.policy import Policy
 from textcompose.core.registry import renders, resolves
 from textcompose.core.require import Require
 from textcompose.core.runtime.frame import ComposeFilter, Const, Env, Fn, Frame, Loop
-from textcompose.integrations.markup_translation import MarkupTranslator, MarkupValue, TemplateMarkupTranslator
+from textcompose.integrations.markup_translation import MarkupTranslator, TemplateMarkupTranslator
 from textcompose.nodes.inline.markup import Markup
 from textcompose.nodes.inline.markup_format import MarkupFormat
 from textcompose.targets.text import TextFormat
@@ -31,7 +31,6 @@ __all__ = [
     "Markup",
     "MarkupFormat",
     "MarkupTranslator",
-    "MarkupValue",
     "NestingError",
     "Node",
     "Option",

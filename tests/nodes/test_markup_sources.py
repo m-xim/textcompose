@@ -4,7 +4,6 @@ from aiogram.types import InputRichBlockParagraph, RichTextBold
 import textcompose as tc
 from textcompose import nodes as n
 from textcompose import targets as t
-from textcompose.ext import MarkupValue
 from textcompose.targets.telegram_rich import TelegramRich
 
 
@@ -16,7 +15,7 @@ class Translator:
         if key == "empty":
             return []
         opening, closing = ("Hello <b>", "</b>!") if key == "html" else ("Hello *", "*!")
-        return [opening, MarkupValue(params["name"]), closing]
+        return [opening, (params["name"], False), closing]
 
 
 @pytest.mark.parametrize(
@@ -56,11 +55,11 @@ def test_parts_translator_keeps_original_selector_and_insertion_contexts():
             if params["role"] == "admin&<>*" and params["count"] == 2:
                 return [
                     "<b>",
-                    MarkupValue(params["role"]),
+                    (params["role"], False),
                     '</b><a href="',
-                    MarkupValue(params["url"]),
+                    (params["url"], False),
                     '">link</a><code>',
-                    MarkupValue(params["code"]),
+                    (params["code"], False),
                     "</code>",
                 ]
             return ["wrong branch"]
@@ -88,9 +87,10 @@ def test_format_dynamic_width_is_not_interpolated_as_markup():
 
 def test_opaque_translator_returns_a_rendered_markup_string():
     translator = lambda key, **params: f"<b>{params['value']}</b>"
-    assert tc.render(
-        n.TelegramHTML(n.Tr("hello", value="hello")), translator=translator, target=t.TelegramHTML
-    ) == "<b>hello</b>"
+    assert (
+        tc.render(n.TelegramHTML(n.Tr("hello", value="hello")), translator=translator, target=t.TelegramHTML)
+        == "<b>hello</b>"
+    )
 
 
 def test_template_translator_supports_non_fluent_selectors_and_plain_tr():
@@ -143,7 +143,7 @@ def test_instance_markup_parts_method_is_supported_without_dynamic_attribute_loo
 
     translator = Backend(
         get=lambda key, **params: "unused",
-        get_markup_parts=lambda key, locale, **params: ["<b>", MarkupValue(params["name"]), "</b>"],
+        get_markup_parts=lambda key, locale, **params: ["<b>", (params["name"], False), "</b>"],
     )
     view = n.TelegramHTML(n.Tr("hello", name=tc.D.name))
     assert tc.render(view, {"name": "<Ada>"}, target=t.TelegramHTML, i18n=translator) == "<b>&lt;Ada&gt;</b>"

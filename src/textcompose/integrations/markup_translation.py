@@ -2,7 +2,6 @@
 
 import re
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
 from inspect import getattr_static
 from typing import Any, Protocol
 
@@ -10,22 +9,15 @@ from textcompose.core.errors import ComposeError
 from textcompose.nodes.inline._internal.string_source import InterpolatedString, format_interpolated
 
 
-@dataclass(frozen=True, slots=True)
-class MarkupValue:
-    """An interpolated value, kept separate from translated markup."""
-
-    text: str
-
-
 class MarkupTranslator(Protocol):
     """Translate with original parameters, returning markup and value fragments.
 
-    Plain strings are trusted markup. Wrap each interpolated value in
-    ``MarkupValue``. The original parameters are supplied unchanged, so a
+    Plain strings are trusted markup. Represent each interpolated value as
+    ``(text, False)``. The original parameters are supplied unchanged, so a
     backend may use them in selectors before constructing the fragments.
     """
 
-    def get_markup_parts(self, key: str, locale: str | None, /, **params: Any) -> Iterable[str | MarkupValue]: ...
+    def get_markup_parts(self, key: str, locale: str | None, /, **params: Any) -> Iterable[str | tuple[str, bool]]: ...
 
 
 class TemplateMarkupTranslator:
@@ -42,16 +34,16 @@ class TemplateMarkupTranslator:
     def get(self, key: str, locale: str | None = None, /, **params: Any) -> str:
         return self.lookup(key, locale, **params).format_map(params)
 
-    def get_markup_parts(self, key: str, locale: str | None, /, **params: Any) -> Iterable[str | MarkupValue]:
+    def get_markup_parts(self, key: str, locale: str | None, /, **params: Any) -> Iterable[str | tuple[str, bool]]:
         result = format_interpolated(self.lookup(key, locale, **params), params)
         if not result.values:
             return (result.text,)
         pattern = re.compile("|".join(re.escape(token) for token in result.values))
-        pieces: list[str | MarkupValue] = []
+        pieces: list[str | tuple[str, bool]] = []
         position = 0
         for match in pattern.finditer(result.text):
             pieces.append(result.text[position : match.start()])
-            pieces.append(MarkupValue(result.values[match.group()]))
+            pieces.append((result.values[match.group()], False))
             position = match.end()
         pieces.append(result.text[position:])
         return pieces
@@ -71,14 +63,15 @@ def translate_markup(
         result = InterpolatedString()
         fragments: list[str] = []
         for part in method(key, locale, **params):
-            if isinstance(part, MarkupValue):
-                if not isinstance(part.text, str):
-                    raise ComposeError("MarkupValue.text must be a string")
-                fragments.append(result.add(part.text))
+            if isinstance(part, tuple) and len(part) == 2:
+                text, is_markup = part
+                if not isinstance(text, str) or not isinstance(is_markup, bool):
+                    raise ComposeError("get_markup_parts tuple must be (str, bool)")
+                fragments.append(text if is_markup else result.add(text))
             elif isinstance(part, str):
                 fragments.append(part)
             else:
-                raise ComposeError("get_markup_parts must yield strings or MarkupValue")
+                raise ComposeError("get_markup_parts must yield strings or (str, bool)")
         result.text = "".join(fragments)
         return result if result.text else None
 

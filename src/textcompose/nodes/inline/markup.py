@@ -3,7 +3,6 @@ from typing import TYPE_CHECKING, Final
 from textcompose.core.errors import ComposeError
 from textcompose.core.node import Inline, Lazy, Node
 from textcompose.core.runtime.frame import Fn, Frame
-from textcompose.nodes.inline._internal import parsing
 from textcompose.nodes.inline._internal.string_source import InterpolatedString, StringSource
 from textcompose.nodes.inline.markup_format import (
     MarkdownFormat,
@@ -58,43 +57,27 @@ class Markup(Node[Inline]):
         return compile_markup(compiler, self.source, self.format, "Markup")
 
 
-class TelegramHTML(Node[Inline]):
+_TELEGRAM_HTML_FORMAT: Final = TelegramHTMLFormat()
+_MARKDOWN_FORMAT: Final = MarkdownFormat()
+_TELEGRAM_MARKDOWN_V2_FORMAT: Final = TelegramMarkdownV2Format()
+
+
+class TelegramHTML(Markup):
     """Parse Telegram HTML inline markup into TextCompose nodes."""
 
     def __init__(self, source: Lazy[str] | StringSource, *, when: Lazy[bool] | None = None) -> None:
-        super().__init__(when=when)
-        self.source: Final = source
-        self._parsed: Final = parsing.parse_telegram_html(source) if isinstance(source, str) else None
-
-    def compile(self, compiler: Compiler, required_slots: dict[str, Fn] | None = None) -> Fn:
-        if self._parsed is not None:
-            return compiler.compile_child(self._parsed, expected_kind=Inline)
-        return compile_markup(compiler, self.source, TelegramHTMLFormat(), "TelegramHTML")
+        super().__init__(source, format=_TELEGRAM_HTML_FORMAT, when=when)
 
 
-class Md(Node[Inline]):
+class Md(Markup):
     """Parse inline Markdown into TextCompose nodes."""
 
     def __init__(self, source: Lazy[str] | StringSource, *, when: Lazy[bool] | None = None) -> None:
-        super().__init__(when=when)
-        self.source: Final = source
-        self._parsed: Final = parsing.parse_inline_md(source) if isinstance(source, str) else None
-
-    def compile(self, compiler: Compiler, required_slots: dict[str, Fn] | None = None) -> Fn:
-        if self._parsed is not None:
-            return compiler.compile_child(self._parsed, expected_kind=Inline)
-        return compile_markup(compiler, self.source, MarkdownFormat(), "Md")
+        super().__init__(source, format=_MARKDOWN_FORMAT, when=when)
 
 
-class TelegramMarkdownV2(Node[Inline]):
+class TelegramMarkdownV2(Markup):
     """Parse Telegram MarkdownV2 inline markup into TextCompose nodes."""
 
     def __init__(self, source: Lazy[str] | StringSource, *, when: Lazy[bool] | None = None) -> None:
-        super().__init__(when=when)
-        self.source: Final = source
-        self._parsed: Final = parsing.parse_telegram_markdown_v2(source) if isinstance(source, str) else None
-
-    def compile(self, compiler: Compiler, required_slots: dict[str, Fn] | None = None) -> Fn:
-        if self._parsed is not None:
-            return compiler.compile_child(self._parsed, expected_kind=Inline)
-        return compile_markup(compiler, self.source, TelegramMarkdownV2Format(), "TelegramMarkdownV2")
+        super().__init__(source, format=_TELEGRAM_MARKDOWN_V2_FORMAT, when=when)
