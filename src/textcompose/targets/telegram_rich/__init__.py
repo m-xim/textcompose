@@ -1,4 +1,4 @@
-from textcompose.targets.telegram_rich.budget import count_rich_message_chars, make_max_length_limit
+from textcompose.targets.telegram_rich.budget import count_rich_message_chars
 from textcompose.targets.telegram_rich.extensions import ButtonOpts, MediaOpts, TableOpts
 from textcompose.targets.telegram_rich.format import TelegramRich
 from textcompose.targets.telegram_rich.policy import (
@@ -28,5 +28,4 @@ __all__ = [
     "TableOpts",
     "TelegramRich",
     "count_rich_message_chars",
-    "make_max_length_limit",
 ]

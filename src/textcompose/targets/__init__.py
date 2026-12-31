@@ -15,7 +15,6 @@ from textcompose.targets.telegram import (
     TelegramTarget,
     TelegramTextMessageDict,
     count_telegram_entities_chars,
-    count_telegram_html_chars,
     count_telegram_tree_chars,
 )
 from textcompose.targets.text import TextFormat
@@ -38,6 +37,5 @@ __all__ = [
     "TelegramTextMessageDict",
     "TextFormat",
     "count_telegram_entities_chars",
-    "count_telegram_html_chars",
     "count_telegram_tree_chars",
 ]

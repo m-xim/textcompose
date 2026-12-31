@@ -1,6 +1,6 @@
 from textcompose.targets.telegram.base import TelegramTarget
 from textcompose.targets.telegram.entities import TelegramEntities, count_telegram_entities_chars
-from textcompose.targets.telegram.html import TelegramHTML, count_telegram_html_chars
+from textcompose.targets.telegram.html import TelegramHTML
 from textcompose.targets.telegram.markdown_v2 import TelegramMarkdownV2
 from textcompose.targets.telegram.policy import (
     TELEGRAM_CAPTION_POLICY,
@@ -24,6 +24,5 @@ __all__ = [
     "TelegramTarget",
     "TelegramTextMessageDict",
     "count_telegram_entities_chars",
-    "count_telegram_html_chars",
     "count_telegram_tree_chars",
 ]

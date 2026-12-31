@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 from textcompose.core.errors import NestingError
 from textcompose.core.node import Block, Node
-from textcompose.core.runtime.frame import NONE_CONST, Fn, Frame, normalize_empty
+from textcompose.core.runtime.frame import NONE_CONST, Fn, normalize_empty
 
 if TYPE_CHECKING:
     from textcompose.core.compiler import Compiler
@@ -49,11 +49,6 @@ def default_compile_coerced_node(
         content: Any = node.content
         return compiler.compile_inline_seq(content, sep="")
     return NONE_CONST
-
-
-def default_coerce_node(node: Node[Any], compiler: Compiler, frame: Frame) -> Any:
-    """Default coercion strategy: unwrap the disallowed node and evaluate its inner content."""
-    return default_compile_coerced_node(node, compiler)(frame)
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -107,14 +102,6 @@ class Policy:
                     )
                 return lambda f, _r=rule: normalize_empty(_r(node, compiler, f))
         return default_compile_coerced_node(node, compiler, required_slots)
-
-    def coerce_node(self, node: Node[Any], compiler: Compiler, frame: Frame) -> Any:
-        """Transform a disallowed node into an allowed representation when `nesting_mode == 'coerce'`."""
-        for cls in type(node).__mro__:
-            rule = self.coerce_rules.get(cls)
-            if rule is not None:
-                return rule(node, compiler, frame)
-        return default_coerce_node(node, compiler, frame)
 
     def check_limits(self, result: Any) -> None:
         """Run all post-render limit checks against the packed root result."""

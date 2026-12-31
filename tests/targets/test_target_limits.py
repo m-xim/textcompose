@@ -8,7 +8,12 @@ from textcompose import D, Policy, compile, render
 from textcompose.core.errors import LimitError, NestingError
 from textcompose.nodes import Bold, Code, Doc, Mention, Paragraph, Spoiler
 from textcompose.targets import GitHubFlavoredMarkdown, Plain, TelegramHTML, TelegramMarkdownV2
-from textcompose.targets.telegram_rich import TELEGRAM_RICH_POLICY, TelegramRich, make_max_length_limit
+from textcompose.targets.telegram_rich import (
+    TELEGRAM_RICH_POLICY,
+    InputRichMessageDict,
+    TelegramRich,
+    count_rich_message_chars,
+)
 
 
 def test_same_document_uses_each_text_target_budget() -> None:
@@ -28,7 +33,12 @@ def test_rich_truncation_and_policy_validation_are_independent() -> None:
     result = render(doc, target=target)
     assert len(result["blocks"]) == 1
 
-    policy = replace(target.policy, limits=(make_max_length_limit(3),))
+    def max_three_chars(res: InputRichMessageDict) -> None:
+        actual = count_rich_message_chars(res)
+        if actual > 3:
+            raise LimitError("max_length", actual, 3)
+
+    policy = replace(target.policy, limits=(max_three_chars,))
     with pytest.raises(LimitError):
         render(doc, target=target, policy=policy)
     ignored = render(doc, target=target, policy=replace(policy, limit_mode="ignore"))

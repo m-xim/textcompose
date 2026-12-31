@@ -198,7 +198,7 @@ def test_items_slot_preserves_rendered_children_and_filters_missing_values() -> 
     assert renderer({}) == "empty"
 
 
-def test_runtime_coercion_and_expression_resolution_receive_compiler() -> None:
+def test_compile_time_coercion_and_expression_resolution_receive_compiler() -> None:
     from textcompose.core.policy import Policy
     from textcompose.core.runtime.frame import EMPTY_FRAME
     from textcompose.nodes.blocks import Paragraph
@@ -213,10 +213,9 @@ def test_runtime_coercion_and_expression_resolution_receive_compiler() -> None:
     policy = Policy(coerce_rules={Paragraph: coerce})
     compiler = Compiler(Plain(), policy=policy)
     node = Paragraph("hello")
-    assert policy.coerce_node(node, compiler, EMPTY_FRAME) == "hello"
     assert policy.compile_coerced_node(node, compiler)(EMPTY_FRAME) == "hello"
-    assert seen == [compiler, compiler]
-    assert compiler.fmt.resolve_expr("value", compiler, EMPTY_FRAME) == "value"
+    assert seen == [compiler]
+    assert compiler.fmt.compile_expr("value", compiler)(EMPTY_FRAME) == "value"
 
 
 def test_renderers_receive_prepared_constructor_fields_and_node() -> None:

@@ -103,10 +103,6 @@ class Target[Out](ABC):
             return Const(option)
         return self.compile_expr(option, compiler)
 
-    def resolve_expr(self, raw: Any, compiler: Compiler, frame: Frame) -> Any:
-        """Resolve a dynamic non-Node expression at runtime (fallback for nested dynamic expressions)."""
-        return self.compile_expr(raw, compiler)(frame)
-
     @resolves(object)
     def resolve_object(self, raw: Any) -> Fn:
         if callable(raw):

@@ -1,22 +1,17 @@
 import html as stdlib_html
 from typing import Any
 
-import html5lib
-
 from textcompose.core.node import Kind
 from textcompose.core.runtime.frame import Frame
 from textcompose.targets.telegram.base import TelegramTarget
 from textcompose.targets.telegram.tree import (
     Span,
     TelegramNode,
-    clean_telegram_text,
     tree_plain_text,
-    utf16_len,
 )
 
 __all__ = [
     "TelegramHTML",
-    "count_telegram_html_chars",
     "serialize_telegram_html",
 ]
 
@@ -36,17 +31,6 @@ def _escape_html_text(value: str) -> str:
 
 def _escape_html_attr(value: str) -> str:
     return stdlib_html.escape(value, quote=True)
-
-
-def count_telegram_html_chars(markup: str) -> int:
-    """Count visible characters in Telegram HTML markup using UTF-16 code units."""
-    if not markup:
-        return 0
-    cleaned = clean_telegram_text(markup)
-    if not cleaned:
-        return 0
-    fragment = html5lib.parseFragment(cleaned, treebuilder="etree", namespaceHTMLElements=False)
-    return utf16_len("".join(fragment.itertext()))
 
 
 def serialize_telegram_html(node: TelegramNode) -> str:

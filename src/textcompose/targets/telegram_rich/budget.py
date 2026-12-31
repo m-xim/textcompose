@@ -1,7 +1,5 @@
 from typing import Any, cast
 
-from textcompose.core.errors import LimitError
-from textcompose.core.policy import LimitCheck
 from textcompose.targets.telegram_rich.types import (
     InputRichBlockUnion,
     InputRichMessageDict,
@@ -297,15 +295,3 @@ def count_rich_message_blocks(msg: InputRichMessageDict) -> int:
     for blk in blocks:
         total += count(blk)
     return total
-
-
-def make_max_length_limit(max_length: int, name: str = "max_length") -> LimitCheck:
-    """Create a post-render check enforcing a maximum character length on `InputRichMessageDict`."""
-
-    def check(result: object) -> None:
-        if isinstance(result, dict) and "blocks" in result:
-            actual = count_rich_message_chars(cast("InputRichMessageDict", result))
-            if actual > max_length:
-                raise LimitError(name, actual, max_length)
-
-    return check

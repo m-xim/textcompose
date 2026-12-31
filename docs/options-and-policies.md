@@ -89,7 +89,7 @@ Import these presets from `textcompose.targets` (or `textcompose.targets.telegra
 - Inside `Code`: inline formatting and entities (`Bold`, `Italic`, `Underline`, `Strike`, `Spoiler`, `Mark`, `Sub`, `Sup`, `Link`, `Mention`, `Ref`, `Emoji`, `Time`, `Code`, `Math`).
 - Inside `Quote` / `PullQuote`: nested `Quote` and `PullQuote`.
 
-Use `count_telegram_entities_chars(message)`, `count_telegram_html_chars(markup)`, or `count_telegram_tree_chars(node)` to measure visible UTF-16 code units.
+Use `count_telegram_entities_chars(message)` or `count_telegram_tree_chars(node)` to measure visible UTF-16 code units.
 
 ### Built-in Telegram Rich policies
 
@@ -105,4 +105,4 @@ Import these presets from `textcompose.targets.telegram_rich`:
 
 To raise `LimitError` instead of truncating, use `replace(TELEGRAM_RICH_POLICY, limit_mode="strict")`. To truncate within a smaller budget while keeping the other preset rules, use `replace(TELEGRAM_RICH_POLICY, max_chars=4096)`.
 
-Use `count_rich_message_chars(message)` to measure a Rich payload and `make_max_length_limit(max_length, name="max_length")` to create a callback for `Policy.limits`. Both are exported from `textcompose.targets.telegram_rich`.
+Use `count_rich_message_chars(message)` from `textcompose.targets.telegram_rich` to measure visible characters in a Rich payload.

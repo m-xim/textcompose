@@ -1,3 +1,4 @@
+import html5lib
 import pytest
 from lxml import html
 from markdown_it import MarkdownIt
@@ -13,8 +14,12 @@ from textcompose.targets import (
     TelegramHTML,
     TelegramMarkdownV2,
     count_telegram_entities_chars,
-    count_telegram_html_chars,
 )
+
+
+def _visible_html_utf16_len(markup: str) -> int:
+    fragment = html5lib.parseFragment(markup, treebuilder="etree", namespaceHTMLElements=False)
+    return len("".join(fragment.itertext()).encode("utf-16-le")) // 2
 
 
 @pytest.mark.parametrize("target", [TelegramEntities, TelegramHTML, TelegramMarkdownV2, GitHubFlavoredMarkdown])
@@ -29,7 +34,7 @@ def test_formatted_truncation_preserves_formatting_and_visible_budget(target, li
                 {"type": "bold", "offset": 0, "length": count_telegram_entities_chars(result)}
             ]
     elif target is TelegramHTML:
-        assert count_telegram_html_chars(result) <= limit
+        assert _visible_html_utf16_len(result) <= limit
         assert html.fromstring(f"<tc-fragment>{result}</tc-fragment>").text_content()
         if limit >= 2:
             assert result.startswith("<b>") and result.endswith("</b>")
@@ -101,7 +106,7 @@ def test_html_truncation_keeps_balanced_nested_tags_and_entities():
     view = Paragraph(Bold("a & ", Italic("bcd")), " tail")
     for limit in range(1, 20):
         value = render(view, target=TelegramHTML(policy=Policy(max_chars=limit, limit_mode="truncate")))
-        assert count_telegram_html_chars(value) <= limit
+        assert _visible_html_utf16_len(value) <= limit
         root = html.fromstring(f"<tc-fragment>{value}</tc-fragment>")
         assert root.text_content()
         assert "&amp" not in value or "&amp;" in value

@@ -17,14 +17,13 @@ from textcompose.targets import (
     TelegramHTML,
     TelegramMarkdownV2,
     count_telegram_entities_chars,
-    count_telegram_html_chars,
 )
 from textcompose.targets.telegram_rich import (
     TELEGRAM_RICH_CAPTION_POLICY,
     TELEGRAM_RICH_POLICY,
+    InputRichMessageDict,
     TelegramRich,
     count_rich_message_chars,
-    make_max_length_limit,
 )
 
 
@@ -105,7 +104,12 @@ def test_caption_policy_and_custom_limit_override():
     assert exc_info.value.actual == 1025
     assert exc_info.value.limit == 1024
 
-    tight = Policy(limits=(make_max_length_limit(5, name="tiny"),))
+    def tiny_limit(result: InputRichMessageDict) -> None:
+        actual = count_rich_message_chars(result)
+        if actual > 5:
+            raise LimitError("tiny", actual, 5)
+
+    tight = Policy(limits=(tiny_limit,))
     with pytest.raises(LimitError) as exc_info:
         render(Paragraph("123456"), target=TelegramRich, policy=tight)
     assert exc_info.value.limit_name == "tiny"
@@ -114,10 +118,13 @@ def test_caption_policy_and_custom_limit_override():
 
 
 def test_limit_mode_ignore_disables_checks():
+    def always_fail(result: object) -> None:
+        raise LimitError("tiny", 100, 5)
+
     policy = replace(
         TELEGRAM_RICH_POLICY,
         limit_mode="ignore",
-        limits=(make_max_length_limit(5, name="tiny"),),
+        limits=(always_fail,),
     )
     msg = render(Paragraph("x" * 32_500), target=TelegramRich, policy=policy)
     assert len(msg["blocks"]) == 1
@@ -147,7 +154,6 @@ def test_telegram_default_and_caption_policies_across_targets(target_cls):
             "entities": [{"type": "bold", "offset": 0, "length": 4096}],
         }
     elif target_cls is TelegramHTML:
-        assert count_telegram_html_chars(truncated) == 4096
         assert truncated == f"<b>{'x' * 4095}…</b>"
     else:
         assert truncated == f"*{'x' * 4095}…*"
@@ -157,7 +163,7 @@ def test_telegram_default_and_caption_policies_across_targets(target_cls):
     if target_cls is TelegramEntities:
         assert count_telegram_entities_chars(caption) == 1024
     elif target_cls is TelegramHTML:
-        assert count_telegram_html_chars(caption) == 1024
+        assert caption == f"<b>{'a' * 1023}…</b>"
     else:
         assert caption == f"*{'a' * 1023}…*"
 
