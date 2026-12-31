@@ -73,4 +73,4 @@ class Gallery(Container[Block, Block]):
             ]
             return media or None
 
-        return compiler.compile_renders(self, {**required_slots, "media": flatten_media})
+        return compiler.renders(self, {**required_slots, "media": flatten_media})
