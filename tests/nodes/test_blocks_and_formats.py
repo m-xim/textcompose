@@ -44,7 +44,7 @@ from textcompose.targets.gfm import GitHubFlavoredMarkdown
 from textcompose.targets.plain import Plain
 from textcompose.targets.telegram.html import TelegramHTML
 from textcompose.targets.telegram.markdown_v2 import TelegramMarkdownV2
-from textcompose.targets.telegram_rich import RichBlock, TelegramRich
+from textcompose.targets.telegram_rich import TELEGRAM_RICH_POLICY, RichBlock, TelegramRich
 
 
 def test_media_options_bind_once_and_read_runtime_data() -> None:
@@ -446,7 +446,7 @@ def test_telegram_rich_draft_thinking_native_and_budgets() -> None:
     ]
 
     # Draft mode (`draft=True`) includes thinking block
-    target = TelegramRich(policy=replace(TelegramRich.default_policy, max_blocks=3, max_chars=25))
+    target = TelegramRich(policy=replace(TELEGRAM_RICH_POLICY, max_blocks=3, max_chars=25))
     draft_msg = stream_view.render({"answer": ""}, target=target, draft=True)
     assert any(b.get("type") == "thinking" for b in draft_msg["blocks"])
 

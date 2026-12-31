@@ -53,8 +53,10 @@ def test_policy_controls_text_limit_modes_and_per_call_override() -> None:
 
 def test_target_policy_controls_nesting() -> None:
     view = Code(Bold("hello"))
+    assert render(view, target=TelegramRich())["blocks"]
+    strict = TelegramRich(policy=TELEGRAM_RICH_POLICY)
     with pytest.raises(NestingError):
-        render(view, target=TelegramRich())
+        render(view, target=strict)
     relaxed = TelegramRich(policy=replace(TELEGRAM_RICH_POLICY, nesting_mode="ignore"))
     assert render(view, target=relaxed)["blocks"]
 

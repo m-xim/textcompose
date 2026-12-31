@@ -31,7 +31,7 @@ from textcompose.targets.telegram_rich import (
 def test_strict_nesting_direct_raises():
     tree = Code(Bold("secret"))
     with pytest.raises(NestingError) as exc_info:
-        render(tree, target=TelegramRich)
+        render(tree, target=TelegramRich, policy=TELEGRAM_RICH_POLICY)
     err = exc_info.value
     assert isinstance(err, ValidationError)
     assert err.node_type is Bold
@@ -46,7 +46,7 @@ def test_strict_nesting_transitive_through_control_nodes():
         )
     )
     with pytest.raises(NestingError) as exc_info:
-        render(tree, target=TelegramRich)
+        render(tree, target=TelegramRich, policy=TELEGRAM_RICH_POLICY)
     err = exc_info.value
     assert err.node_type is Italic
     assert Code in err.ancestors
@@ -69,10 +69,16 @@ def test_ignore_nesting_allows_disallowed_node():
 
 
 def test_default_rich_policy_allows_long_messages_and_truncates_at_max_chars():
-    long_msg = render(Paragraph("x" * 5000), target=TelegramRich)
+    # Without an explicit policy, TelegramRich does not validate or truncate by default.
+    unrestricted = render(Paragraph("x" * 32_500), target=TelegramRich)
+    assert count_rich_message_chars(unrestricted) == 32_500
+    assert render(Code(Bold("ok")), target=TelegramRich)["blocks"]
+
+    # Opting into TELEGRAM_RICH_POLICY enforces the 32,000-character budget.
+    long_msg = render(Paragraph("x" * 5000), target=TelegramRich, policy=TELEGRAM_RICH_POLICY)
     assert count_rich_message_chars(long_msg) == 5000
 
-    truncated = render(Paragraph("x" * 32_500), target=TelegramRich)
+    truncated = render(Paragraph("x" * 32_500), target=TelegramRich, policy=TELEGRAM_RICH_POLICY)
     assert count_rich_message_chars(truncated) == 32_000
     assert truncated["blocks"] == [{"type": "paragraph", "text": "x" * 31_999 + "…"}]
 
@@ -127,8 +133,13 @@ def test_default_policy_for_plain_has_no_restrictions():
 
 @pytest.mark.parametrize("target_cls", [TelegramEntities, TelegramHTML, TelegramMarkdownV2])
 def test_telegram_default_and_caption_policies_across_targets(target_cls):
-    # Default policy enforces Bot API's 4096 UTF-16 code unit limit with formatting-preserving truncation.
-    truncated = render(Paragraph(Bold("x" * 4100)), target=target_cls)
+    # By default, validation and truncation are disabled until a policy is explicitly provided.
+    assert target_cls.default_policy is DEFAULT_POLICY
+    assert render(Code(Bold("unrestricted")), target=target_cls)
+
+    # Opting into TELEGRAM_POLICY enforces Bot API's 4096 UTF-16 code unit limit with formatting-preserving truncation.
+    configured = target_cls(policy=TELEGRAM_POLICY)
+    truncated = render(Paragraph(Bold("x" * 4100)), target=configured)
     if target_cls is TelegramEntities:
         assert count_telegram_entities_chars(truncated) == 4096
         assert truncated == {
@@ -157,10 +168,10 @@ def test_telegram_default_and_caption_policies_across_targets(target_cls):
     assert exc_info.value.actual == 4097
     assert exc_info.value.limit == 4096
 
-    # Telegram Bot API forbids formatting inside `code` and nested `blockquote`.
+    # When TELEGRAM_POLICY is enabled, Telegram Bot API nesting restrictions are enforced.
     with pytest.raises(NestingError):
-        render(Code(Bold("secret")), target=target_cls)
+        render(Code(Bold("secret")), target=configured)
     with pytest.raises(NestingError):
-        render(Quote(Quote(Paragraph("nested"))), target=target_cls)
+        render(Quote(Quote(Paragraph("nested"))), target=configured)
     with pytest.raises(NestingError):
-        render(Quote(PullQuote("nested")), target=target_cls)
+        render(Quote(PullQuote("nested")), target=configured)

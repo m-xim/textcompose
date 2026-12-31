@@ -52,7 +52,7 @@ Read attached options inside a target renderer via `Compiler.find_option(node, H
 
 ## Policies and limits (`tc.Policy`)
 
-`Policy` is a frozen dataclass that controls nesting validation and output budgets. Pass it to a target constructor or override the target policy with `tc.compile(..., policy=...)` or `tc.render(..., policy=...)`. Use `dataclasses.replace` to change individual fields of an existing policy.
+`Policy` is a frozen dataclass that controls nesting validation and output budgets. All built-in targets use `DEFAULT_POLICY` (validation and truncation disabled) by default; pass `policy=` to a target constructor or override it per call with `tc.compile(..., policy=...)` or `tc.render(..., policy=...)`. Use `dataclasses.replace` to change individual fields of an existing policy preset.
 
 ### Fit a message into a character budget
 
@@ -82,7 +82,7 @@ See the [policy source](../src/textcompose/core/policy.py) for fields and defaul
 
 Import these presets from `textcompose.targets` (or `textcompose.targets.telegram`):
 
-- `TELEGRAM_POLICY` (default for `TelegramEntities`, `TelegramHTML`, and `TelegramMarkdownV2`): `nesting_mode="strict"`, `limit_mode="truncate"`, `max_chars=4096` (UTF-16 visible code units per Telegram Bot API `sendMessage`), and `disallowed_inside=TELEGRAM_DISALLOWED_INSIDE`.
+- `TELEGRAM_POLICY` (opt-in preset for `TelegramEntities`, `TelegramHTML`, and `TelegramMarkdownV2`): `nesting_mode="strict"`, `limit_mode="truncate"`, `max_chars=4096` (UTF-16 visible code units per Telegram Bot API `sendMessage`), and `disallowed_inside=TELEGRAM_DISALLOWED_INSIDE`.
 - `TELEGRAM_CAPTION_POLICY`: copy of `TELEGRAM_POLICY` with `max_chars=1024` (UTF-16 visible code units per Telegram Bot API media captions).
 
 `TELEGRAM_DISALLOWED_INSIDE` prevents:

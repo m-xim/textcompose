@@ -75,7 +75,7 @@ print(tc.render(view, {"name": "Ada 🚀"}, target=t.TelegramEntities))
 {'text': 'Hello, Ada 🚀!', 'entities': [{'type': 'bold', 'offset': 7, 'length': 6}]}
 ```
 
-`TelegramEntities`, `TelegramHTML`, and `TelegramMarkdownV2` share the same `TelegramTarget` tree and [`TELEGRAM_POLICY`](options-and-policies.md#built-in-telegram-policies).
+`TelegramEntities`, `TelegramHTML`, and `TelegramMarkdownV2` share the same `TelegramTarget` tree. Pass [`policy=t.TELEGRAM_POLICY`](options-and-policies.md#built-in-telegram-policies) (or `t.TELEGRAM_CAPTION_POLICY`) to enable Telegram Bot API nesting validation and 4096/1024 UTF-16 budgets.
 
 ## Telegram Rich messages
 
@@ -101,7 +101,7 @@ print(tc.render(view, target=target))
 - A Python `datetime` used as content becomes a date-time object. Use `Time` to specify visible text or a format.
 - `Media(kind="auto")` uses the source extension, ignoring query and fragment suffixes. Telegram Rich detects `.ogg` and `.opus` as voice notes. An explicit kind takes precedence.
 - `Buttons` creates rows of up to eight buttons. Use `per_row=` to make shorter rows. Use `Button` inside a paragraph for an inline action. See [button options](options-and-policies.md#built-in-telegramrich-option-factories).
-- See [the default Rich policies](options-and-policies.md#built-in-telegram-rich-policies) for message and caption budgets and [aiogram](targets-and-integrations.md#aiogram-rich-messages) for converting the payload for transport.
+- See [the Rich policy presets](options-and-policies.md#built-in-telegram-rich-policies) to opt into message and caption budgets (`TelegramRich(policy=TELEGRAM_RICH_POLICY)`) and [aiogram](targets-and-integrations.md#aiogram-messages-and-entities) for converting the payload for transport.
 
 ### Native payloads
 

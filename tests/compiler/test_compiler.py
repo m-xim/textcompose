@@ -355,7 +355,7 @@ def test_validation_and_errors_happen_at_compile_time_before_any_render() -> Non
 
     # 2. Policy nesting violation fails at `compile(...)`
     with pytest.raises(NestingError):
-        compile(Code(Bold("nested")), TelegramRich)
+        compile(Code(Bold("nested")), TelegramRich, policy=TELEGRAM_RICH_POLICY)
 
     # 3. Invalid callable parameter name fails at `compile(...)`
     with pytest.raises(ComposeError, match="unknown parameter 'wrong'"):

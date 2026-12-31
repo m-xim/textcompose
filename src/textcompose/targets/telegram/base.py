@@ -42,7 +42,6 @@ from textcompose.nodes.inline import (
     Time,
     Underline,
 )
-from textcompose.targets.telegram.policy import TELEGRAM_POLICY
 from textcompose.targets.telegram.tree import (
     Span,
     TelegramNode,
@@ -58,7 +57,6 @@ from textcompose.targets.text import format_time_fallback, render_gfm_table
 class TelegramTarget[Out](Target[Out]):
     """Shared intermediate-tree base for `TelegramEntities`, `TelegramHTML`, and `TelegramMarkdownV2`."""
 
-    default_policy = TELEGRAM_POLICY
     native_types = (Span,)
 
     def __init__(self, *, block_sep: str = "\n\n", policy: Policy | None = None) -> None:

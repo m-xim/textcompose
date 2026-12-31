@@ -24,7 +24,6 @@ from textcompose.targets.telegram_rich.budget import (
     enforce_rich_budget,
 )
 from textcompose.targets.telegram_rich.extensions import ButtonOpts, MediaOpts, TableOpts
-from textcompose.targets.telegram_rich.policy import TELEGRAM_RICH_POLICY
 from textcompose.targets.telegram_rich.types import (
     InputRichBlockUnion,
     InputRichMessageDict,
@@ -45,7 +44,6 @@ class TelegramRich(RichInlineRenders, RichBlockRenders, RichStructuredRenders, T
     auto_divider_before_footer = True
     supports_block_budget = True
     native_types = (RichBlock, RichText)
-    default_policy = TELEGRAM_RICH_POLICY
 
     def __init__(
         self,
