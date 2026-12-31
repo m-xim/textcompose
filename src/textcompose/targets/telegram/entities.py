@@ -1,13 +1,13 @@
 from typing import Any
 
 from textcompose.core.compiler import Compiler
-from textcompose.core.errors import ComposeError, RenderError
+from textcompose.core.errors import ComposeError
 from textcompose.core.node import Kind, Lazy
 from textcompose.core.registry import renders, resolves
 from textcompose.core.runtime.frame import Fn, Frame
 from textcompose.nodes.inline import EntityKind, EntityOptions, Text
 from textcompose.targets.telegram.base import TelegramTarget
-from textcompose.targets.telegram.tree import CustomLeaf, Span, TelegramNode, tree_plain_text, utf16_len
+from textcompose.targets.telegram.tree import Span, TelegramNode, tree_plain_text, utf16_len
 from textcompose.targets.telegram.types import MessageEntityDict, TelegramEntityType, TelegramTextMessageDict
 
 __all__ = [
@@ -56,8 +56,6 @@ def serialize_telegram_entities(node: TelegramNode) -> TelegramTextMessageDict:
             for part in cur:
                 walk(part)
             return
-        if isinstance(cur, CustomLeaf):
-            raise RenderError(f"{type(cur).__name__} cannot be rendered in TelegramEntities")
         if isinstance(cur, Span):
             start = pos
             slot_idx = len(entities)

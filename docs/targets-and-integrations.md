@@ -72,8 +72,8 @@ Welcome, Ada!
 | --- | --- |
 | Render data | A mapping whose keys are available as template variables. `env` and `loop` expose [render context](components.md#runtime-filters-tcc-tcd-tcl). |
 | `jinja_env=` | A synchronous Jinja environment with your filters, globals, and loaders. Named templates require a loader. Configure the environment before rendering. |
-| `markup=None` (default) | Treat template output as text and let the target escape it. Inline node values render as plain text. |
-| `markup="html"` | Require an HTML-capable target, autoescape substitutions, and keep template HTML. Inline node values render using that target. |
+| Direct rendering | Template output is treated as literal text and escaped by the target. Inline node values render as plain text. |
+| Markup source | Wrap `Jinja` or `JinjaTemplate` in [`n.TelegramHTML(...)`, `n.TelegramMarkdownV2(...)`, or `n.Md(...)`](#markup-parsing-telegramhtml-telegrammarkdownv2-md) to parse template markup across any target while keeping variable substitutions literal (inline `Node` values are rejected in markup-source mode). |
 
 Each compiled Jinja node caches overlays per supplied environment. The overlay leaves the supplied environment intact and uses its own compilation settings without its bytecode cache.
 
@@ -112,7 +112,7 @@ print(tc.render(view, {"name": "<Ada>"}, target=t.TelegramHTML))
 
 The input parser and output target are separate choices. Use `n.Md`, `n.TelegramHTML`, or `n.TelegramMarkdownV2` to read inline markup, then select the destination with `target=`. See [custom markup formats](runtime-and-extensions.md#custom-markup-formats) for `textcompose.ext.Markup`.
 
-A source can be a string, a lazy string or iterable of markup parts, `Format`, or `Tr`. Markup parts are strings for markup and `(text, False)` for literal dynamic values. Pass Telegram output directly with the [matching parse mode](targets.md#output-targets).
+A source can be a string, a lazy string or iterable of markup parts, `Format`, `Tr`, or `Jinja` / `JinjaTemplate`. Markup parts are strings for markup and `(text, False)` for literal dynamic values. Pass Telegram output directly with the [matching parse mode](targets.md#output-targets).
 
 #### aiogram-i18n
 

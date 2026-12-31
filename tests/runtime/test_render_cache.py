@@ -6,7 +6,7 @@ import pytest
 
 import textcompose as tc
 from textcompose.core.runtime.frame import Const
-from textcompose.nodes.blocks import Paragraph
+from textcompose.nodes.blocks import Doc, Paragraph
 from textcompose.targets import Plain, TelegramHTML
 
 
@@ -22,9 +22,10 @@ def test_mutation_is_visible_by_default_and_bypassing_cache():
     assert tc.render(view, cache=True) == "new"
 
     target = TelegramHTML()
-    assert tc.render(Paragraph("<x>"), target=target) == "&lt;x&gt;"
-    target._escape_enabled = False
-    assert tc.render(Paragraph("<x>"), target=target) == "<x>"
+    doc = Doc(Paragraph("a"), Paragraph("b"))
+    assert tc.render(doc, target=target) == "a\n\nb"
+    target.block_sep = "\n"
+    assert tc.render(doc, target=target) == "a\nb"
 
 
 def test_cache_is_bounded_fifo_and_accepts_unhashable_targets():

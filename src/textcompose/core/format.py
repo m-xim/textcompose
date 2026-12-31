@@ -22,7 +22,7 @@ from textcompose.core.registry import (
 from textcompose.core.runtime._internal.expressions import compile_callable, compile_magic_filter, rewrite_filter_tail
 from textcompose.core.runtime.block_stream import DividerMark as DividerMark  # noqa: PLC0414
 from textcompose.core.runtime.block_stream import FooterMark as FooterMark  # noqa: PLC0414
-from textcompose.core.runtime.frame import Const, Fn, Frame, normalize_empty
+from textcompose.core.runtime.frame import Const, Fn, Frame
 from textcompose.core.runtime.media import detect_media_kind
 
 if TYPE_CHECKING:
@@ -36,7 +36,6 @@ class Target[Out](ABC):
     """Base class for output targets; renderer slots receive evaluated values or `None`."""
 
     parse_mode: ClassVar[str | None] = None
-    accepts_html_markup: ClassVar[bool] = False
     auto_divider_before_footer: ClassVar[bool] = False
     supports_block_budget: ClassVar[bool] = False
     native_types: ClassVar[tuple[type, ...]] = ()
@@ -66,18 +65,6 @@ class Target[Out](ABC):
     def apply_limits(self, result: Any, policy: Policy) -> Any:
         """Validate or truncate the evaluated intermediate representation before `pack_root`."""
         return result
-
-    def render_html_markup(self, markup: str) -> Any:
-        """Convert a trusted `__html__()` string into the target's intermediate representation."""
-        return normalize_empty(markup)
-
-    def serialize_html_fragment(self, value: Any) -> str:
-        """Serialize an evaluated inline fragment into HTML markup (used by HTML template integrations)."""
-        if value is None:
-            return ""
-        if isinstance(value, str):
-            return value
-        raise ComposeError("Jinja cannot interpolate native output objects")
 
     def detect_media_kind(self, src: str, declared: str = "auto") -> str:
         return detect_media_kind(src, declared)

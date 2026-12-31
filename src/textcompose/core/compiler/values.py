@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from string.templatelib import Interpolation, Template
 from typing import TYPE_CHECKING, Any
 
-from textcompose.core.errors import ComposeError, RenderError
+from textcompose.core.errors import ComposeError
 from textcompose.core.format import DataRuleInvoker, Target
 from textcompose.core.node import Inline, Kind, Node
 from textcompose.core.registry import positional_names
@@ -11,10 +11,6 @@ from textcompose.core.runtime.frame import EMPTY_FRAME, NONE_CONST, Const, Fn, F
 
 if TYPE_CHECKING:
     from textcompose.core.compiler.tree import Compiler
-
-
-def is_html_markup(value: object) -> bool:
-    return hasattr(type(value), "__html__")
 
 
 def lookup_rule(
@@ -31,9 +27,8 @@ def lookup_rule(
 class TextFormatter:
     compiler: Compiler
     fmt: Target[Any]
-    escape: Callable[[str], str]
+    escape: Callable[[str], Any]
     native_types: tuple[type, ...]
-    accepts_html: bool
     expected_kind: type[Kind] | None
     has_data_rules: bool
     raw_fn: Fn
@@ -48,12 +43,6 @@ class TextFormatter:
                 return self.compiler.render_live_node(val, frame, expected_kind=self.expected_kind)
             if self.native_types and isinstance(val, self.native_types):
                 return val
-            if is_html_markup(val):
-                if not self.accepts_html:
-                    raise RenderError(
-                        f"HTML-protocol value cannot be rendered in {type(self.fmt).__name__}; use an HTML target or nodes.TelegramHTML(...)"
-                    )
-                return self.fmt.render_html_markup(val.__html__())
             if allow_rules:
                 if self.rules is None:
                     self.rules = {}
@@ -115,7 +104,6 @@ def make_value_formatter(
         fmt,
         fmt.escape,
         fmt.native_types,
-        fmt.accepts_html_markup,
         expected_kind,
         has_data_rules,
         NONE_CONST,
@@ -145,7 +133,7 @@ def bind_text_formatter(
             return compiler.compile_child(cval, expected_kind=expected_kind)
         rules: dict[type, Any] | None = {} if has_data_rules else None
         uses_context = False
-        if rules is not None and not isinstance(cval, fmt.native_types) and not is_html_markup(cval):
+        if rules is not None and not isinstance(cval, fmt.native_types):
             invoker, uses_context = lookup_rule(fmt, rules, type(cval))
             if invoker is not None and not uses_context:
                 result = invoker(cval, EMPTY_FRAME)
@@ -155,7 +143,6 @@ def bind_text_formatter(
             fmt,
             fmt.escape,
             fmt.native_types,
-            fmt.accepts_html_markup,
             expected_kind,
             has_data_rules,
             raw_fn,
@@ -171,7 +158,6 @@ def bind_text_formatter(
         fmt,
         fmt.escape,
         fmt.native_types,
-        fmt.accepts_html_markup,
         expected_kind,
         has_data_rules,
         raw_fn,

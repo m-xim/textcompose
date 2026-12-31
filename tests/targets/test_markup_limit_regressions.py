@@ -4,7 +4,7 @@ from markdown_it import MarkdownIt
 
 from textcompose import Policy, render
 from textcompose.core.errors import LimitError
-from textcompose.nodes import Bold, Doc, Emoji, Italic, Link, Math, Media, Paragraph, Text
+from textcompose.nodes import Bold, Doc, Emoji, Italic, Link, Math, Media, Paragraph
 from textcompose.nodes.inline._internal.parsing import parse_telegram_markdown_v2
 from textcompose.targets import (
     GitHubFlavoredMarkdown,
@@ -144,20 +144,16 @@ def test_telegram_utf16_limits_handle_surrogate_pairs_and_custom_emoji():
     }
 
 
-def test_raw_html_and_unescaped_mode_truncation():
-    class TrustedHTML(str):
-        def __html__(self) -> str:
-            return self
+def test_parsed_telegram_html_truncation_and_block_limit_rejection():
+    from textcompose.nodes import TelegramHTML as TelegramHTMLNode
 
-    raw_view = Paragraph("Hi ", TrustedHTML("<b>trusted <i>markup</i></b>"), " tail")
-    assert render(raw_view, target=TelegramHTML(policy=Policy(max_chars=8, limit_mode="truncate"))) == "Hi <b>trus…</b>"
-    assert render(raw_view, target=TelegramHTML(policy=Policy(max_chars=14, limit_mode="truncate"))) == (
-        "Hi <b>trusted <i>ma…</i></b>"
+    parsed_view = Paragraph("Hi ", TelegramHTMLNode("<b>parsed <i>markup</i></b>"), " tail")
+    assert (
+        render(parsed_view, target=TelegramHTML(policy=Policy(max_chars=8, limit_mode="truncate"))) == "Hi <b>pars…</b>"
     )
-
-    # Unescaped TelegramHTML mode preserves raw tags and respects budgets.
-    unescaped = TelegramHTML(escape=False, policy=Policy(max_chars=6, limit_mode="truncate"))
-    assert render(Text("<b>hello\nworld</b>"), target=unescaped) == "<b>hello…</b>"
+    assert render(parsed_view, target=TelegramHTML(policy=Policy(max_chars=13, limit_mode="truncate"))) == (
+        "Hi <b>parsed <i>ma…</i></b>"
+    )
 
     # max_blocks is explicitly rejected on Telegram text/entity targets and GFM.
     for target_cls in (TelegramEntities, TelegramHTML, TelegramMarkdownV2, GitHubFlavoredMarkdown):

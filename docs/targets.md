@@ -19,7 +19,7 @@ For Telegram strings, pass `renderer.parse_mode` with the rendered text, without
 
 ### Configure a target
 
-All targets accept [`policy=`](options-and-policies.md#policies-and-limits-tcpolicy). String targets accept `block_sep="\n\n"` to control the separator used when joining blocks. `TelegramHTML` accepts `escape=True`; keep it enabled for dynamic text. `GitHubFlavoredMarkdown(hard_breaks=True)` emits Markdown hard breaks for newlines in inline text. [Telegram Rich](#telegram-rich-messages) accepts message-level metadata.
+All targets accept [`policy=`](options-and-policies.md#policies-and-limits-tcpolicy). String targets accept `block_sep="\n\n"` to control the separator used when joining blocks. `GitHubFlavoredMarkdown(hard_breaks=True)` emits Markdown hard breaks for newlines in inline text. [Telegram Rich](#telegram-rich-messages) accepts message-level metadata.
 
 ```python
 import textcompose as tc
@@ -57,7 +57,7 @@ See [limits](options-and-policies.md#policies-and-limits-tcpolicy) for budget be
 | `Map` | Coordinates and caption | Google Maps link | Google Maps link | Google Maps link | Google Maps link | Map block |
 | `Button`, `Buttons` | Label or link fallback | Label or link fallback | Label or link fallback | Label or link fallback | Label or link fallback | Inline button or button rows |
 | `Thinking` with `draft=True` | Text | Text | Text | Text | Paragraph | Thinking block |
-| `Native` | — | `Span` | `Span`, `RawHTML` | `Span` | — | `RichBlock`, `RichText` |
+| `Native` | — | `Span` | `Span` | `Span` | — | `RichBlock`, `RichText` |
 
 ## Telegram text + entities (`TelegramEntities`)
 

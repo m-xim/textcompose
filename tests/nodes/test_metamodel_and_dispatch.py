@@ -15,8 +15,8 @@ from textcompose.nodes.blocks import Quote as _tc_Quote
 from textcompose.nodes.inline import Bold
 from textcompose.nodes.inline import Time as _tc_Time
 from textcompose.targets.plain import Plain
-from textcompose.targets.telegram import RawHTML, Span
-from textcompose.targets.telegram.html import TelegramHTML, serialize_telegram_html
+from textcompose.targets.telegram import Span
+from textcompose.targets.telegram.html import TelegramHTML
 from textcompose.targets.text import TextFormat
 
 
@@ -80,14 +80,11 @@ def test_custom_user_node_and_mro_dispatch_priority() -> None:
             return f"[{tone.upper()}: {content}]"
 
         @renders(TelegramHTML)
-        def _html(self, content: Any, tone: str) -> RawHTML | None:
-            from html import escape
-
-            attr = escape(tone, quote=True).replace("&#x27;", "'")
-            return TelegramHTML.raw(f'<span class="{attr}">{serialize_telegram_html(content)}</span>')
+        def _html(self, content: Any, tone: str) -> Span:
+            return Span("italic", [f"({tone}) ", content])
 
     # 1. Exact `@renders(TelegramHTML)` on Badge beats `@renders(TextFormat)` on Badge
-    assert render(Badge("ready", tone='ok"x'), target=TelegramHTML) == "<span class='ok\"x'>ready</span>"
+    assert render(Badge("ready", tone='ok"x'), target=TelegramHTML) == '<i>(ok"x) ready</i>'
     # 2. `Plain` inherits `TextFormat` and uses `_text_default`
     assert render(Badge("ready"), target=Plain) == "[INFO: ready]"
 

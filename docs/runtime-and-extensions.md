@@ -38,7 +38,7 @@ Import extension errors from `textcompose.ext`. `ComposeError` is their shared b
 | Error | When to look for it |
 | --- | --- |
 | `SchemaError` | Invalid extension slots, renderer signatures, or registrations. Also a `TypeError`. |
-| `RenderError` | Content cannot be represented in the target, such as a trusted HTML value in plain text. |
+| `RenderError` | Content cannot be represented in the target, such as an unsupported native payload or invalid template input. |
 | `ValidationError` | Base for policy violations. |
 | `NestingError` | A policy forbids the node in its current ancestry. Inspect `.ancestors` and `.node_type`. |
 | `LimitError` | Output exceeds a budget or configured limit check. Inspect `.limit_name`, `.actual`, and `.limit`. |
@@ -199,7 +199,7 @@ print(tc.render("Ready", target=Uppercase))
 READY
 ```
 
-A target can declare `parse_mode`, `default_policy`, `native_types`, `accepts_html_markup`, and `auto_divider_before_footer`. Extension hooks cover intermediate-representation limits (`apply_limits`, executed before `pack_root`), trusted HTML conversion (`render_html_markup`), media inference (`detect_media_kind`), paragraph wrapping, divider rendering, and block lowering for inline output. `pack_root` receives the frame and can use it when the body is constant.
+A target can declare `parse_mode`, `default_policy`, `native_types`, `supports_block_budget`, and `auto_divider_before_footer`. Extension hooks cover policy validation (`validate_policy`), intermediate-representation limits (`apply_limits`, executed before `pack_root` when budgets are configured), media inference (`detect_media_kind`), paragraph wrapping, divider rendering, and block lowering for inline output. `pack_root` receives the frame and can use it when the body is constant.
 
 ## Custom markup formats
 
@@ -222,7 +222,7 @@ print(tc.render(Markup("Owner=Ada & Sam", format=LabelFormat()), target=t.Telegr
 <b>Owner</b>: Ada &amp; Sam
 ```
 
-`MarkupSource` accepts a string, a lazy string or iterable of `MarkupPart`, or a supported source node such as `Format` or `Tr`. Implement `parse_interpolated(source, values)` to support opaque substitutions. Parse the source with its placeholders intact and insert values as literal text so they cannot become markup. The base method raises when substitutions are present. See [markup parsing and translators](targets-and-integrations.md#markup-parsing-telegramhtml-telegrammarkdownv2-md) for `MarkupTranslator` and `TemplateMarkupTranslator`.
+`MarkupSource` accepts a string, a lazy string or iterable of `MarkupPart`, or a supported `StringSource` node such as `Format`, `Tr`, or `Jinja`. Implement `parse_interpolated(source, values)` to support opaque substitutions. Parse the source with its placeholders intact and insert values as literal text so they cannot become markup. The base method raises when substitutions are present. See [markup parsing and translators](targets-and-integrations.md#markup-parsing-telegramhtml-telegrammarkdownv2-md) for `MarkupTranslator` and `TemplateMarkupTranslator`.
 
 ## Generated Python
 

@@ -4,6 +4,7 @@ from lxml import html as lxml_html
 import textcompose as tc
 from textcompose.core.policy import Policy
 from textcompose.nodes import Bold, Italic, Link, Paragraph, Spoiler
+from textcompose.nodes import TelegramHTML as TelegramHTMLNode
 from textcompose.targets import TelegramEntities, TelegramHTML, TelegramMarkdownV2
 
 
@@ -49,11 +50,7 @@ def test_builtin_widgets_never_invoke_lxml_html_parser(monkeypatch):
     assert md_renderer({"name": "Ada!"}) == "Hi *_\rAda\\!_\r*"
 
 
-def test_dynamic_raw_html_is_sanitized_at_leaf_boundary():
-    class Raw:
-        def __html__(self):
-            return "</b>tail"
-
-    renderer = tc.compile(Paragraph(Bold(tc.D.content)), TelegramHTML)
-    assert renderer({"content": Raw()}) == "<b>tail</b>"
-    assert renderer({"content": "<Ada>"}) == "<b>&lt;Ada&gt;</b>"
+def test_parsed_markup_node_recovers_stray_closing_tags():
+    renderer = tc.compile(Paragraph(Bold(TelegramHTMLNode(tc.D.content))), TelegramHTML)
+    assert renderer({"content": "</b>tail"}) == "<b>tail</b>"
+    assert renderer({"content": "<b>Ada</b>"}) == "<b><b>Ada</b></b>"

@@ -1,5 +1,4 @@
 import re
-from abc import ABC, abstractmethod
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -40,30 +39,6 @@ def slice_utf16(text: str, budget: int) -> tuple[str, int]:
     return text, used
 
 
-class CustomLeaf(ABC):
-    """Target-specific leaf node (such as `TelegramHTML`'s `RawHTML`) participating in tree budgets."""
-
-    __slots__ = ()
-
-    @property
-    @abstractmethod
-    def visible_text(self) -> str:
-        """Unescaped visible text represented by this leaf."""
-
-    @property
-    @abstractmethod
-    def visible_utf16(self) -> int:
-        """Visible length in UTF-16 code units."""
-
-    @abstractmethod
-    def indent_lines(self, indent: str) -> CustomLeaf | None:
-        """Return a copy with continuation lines indented by `indent`."""
-
-    @abstractmethod
-    def truncate_with_ellipsis(self, budget: int) -> CustomLeaf | None:
-        """Truncate to `budget` visible UTF-16 code units and embed `'…'`, or return `None` if nothing fits."""
-
-
 @dataclass(frozen=True, slots=True)
 class Span:
     """Structured Telegram formatting / entity span."""
@@ -81,7 +56,7 @@ class Span:
         return self.kind == "custom_emoji"
 
 
-type TelegramNode = str | Span | CustomLeaf | list[TelegramNode] | None
+type TelegramNode = str | Span | list[TelegramNode] | None
 
 
 def join_telegram_nodes(parts: list[Any], sep: str = "") -> TelegramNode:
@@ -97,8 +72,6 @@ def tree_plain_text(node: TelegramNode) -> str:
         return node
     if isinstance(node, Span):
         return tree_plain_text(node.content)
-    if isinstance(node, CustomLeaf):
-        return node.visible_text
     if isinstance(node, list):
         return "".join(tree_plain_text(part) for part in node)
     return str(node)
@@ -112,8 +85,6 @@ def indent_telegram_lines(node: TelegramNode, indent: str) -> TelegramNode:
         return node.replace("\n", f"\n{indent}") if "\n" in node else node
     if isinstance(node, Span):
         return replace(node, content=indent_telegram_lines(node.content, indent))
-    if isinstance(node, CustomLeaf):
-        return node.indent_lines(indent)
     if isinstance(node, list):
         return [indent_telegram_lines(part, indent) for part in node]
     return node
@@ -127,8 +98,6 @@ def count_telegram_tree_chars(node: TelegramNode) -> int:
         return utf16_len(node)
     if isinstance(node, Span):
         return count_telegram_tree_chars(node.content)
-    if isinstance(node, CustomLeaf):
-        return node.visible_utf16
     if isinstance(node, list):
         total = 0
         for part in node:
@@ -165,10 +134,9 @@ def truncate_telegram_tree(node: TelegramNode, max_chars: int) -> TelegramNode:
         return "…"
 
     remaining = max_chars - 1
-    ellipsis_embedded = False
 
     def walk(cur: TelegramNode) -> TelegramNode:
-        nonlocal remaining, ellipsis_embedded
+        nonlocal remaining
         if cur is None or remaining <= 0:
             return None
         if type(cur) is str:
@@ -191,16 +159,6 @@ def truncate_telegram_tree(node: TelegramNode, max_chars: int) -> TelegramNode:
             if inner is None or inner == "":
                 return None
             return cur if inner is cur.content else replace(cur, content=inner)
-        if isinstance(cur, CustomLeaf):
-            if cur.visible_utf16 <= remaining:
-                remaining -= cur.visible_utf16
-                return cur
-            cut_leaf = cur.truncate_with_ellipsis(remaining)
-            remaining = 0
-            if cut_leaf is None:
-                return None
-            ellipsis_embedded = True
-            return cut_leaf
         if isinstance(cur, list):
             acc: list[TelegramNode] = []
             for part in cur:
@@ -215,8 +173,6 @@ def truncate_telegram_tree(node: TelegramNode, max_chars: int) -> TelegramNode:
     trimmed = walk(node)
     if trimmed is None or trimmed == "":
         return "…"
-    if ellipsis_embedded:
-        return trimmed
     return join_telegram_nodes([_append_ellipsis(trimmed)])
 
 

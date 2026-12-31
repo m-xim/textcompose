@@ -41,17 +41,12 @@ def test_compiled_dynamic_values_preserve_formatting_and_type_dispatch() -> None
     class StringSubclass(str):
         pass
 
-    class SpecialString(str):
-        def __html__(self) -> str:
-            return "<b>trusted</b>"
-
     compiled = compile_view(Text(D.value), EscapingHTML)
     assert compiled({"value": "<Ada>"}) == "[&lt;Ada&gt;]"
     assert compiled({"value": ""}) == ""
     assert compiled({"value": None}) == ""
     assert compiled({"value": 0}) == "[0]"
     assert compiled({"value": StringSubclass("<Ada>")}) == "[&lt;Ada&gt;]"
-    assert compiled({"value": SpecialString("ignored")}) == "<b>trusted</b>"
     assert compiled({"value": Bold("<Ada>")}) == "<b>[&lt;Ada&gt;]</b>"
 
 
@@ -458,15 +453,10 @@ def test_lazy_str_parameter_applies_data_rules_while_int_param_does_not() -> Non
     assert out == "[$9.50 x3] item"
 
 
-def test_markup_protocol_escaped_only_in_non_html_rejected() -> None:
-    class TrustedHTML(str):
-        def __html__(self) -> str:
-            return self
-
-    raw_html = TrustedHTML("<b>trusted</b>")
-    assert render(Text("Prefix: ", raw_html), target=TelegramHTML) == "Prefix: <b>trusted</b>"
-    with pytest.raises(RenderError, match="HTML-protocol value cannot be rendered in Plain"):
-        render(Text(raw_html), target=Plain)
+def test_plain_strings_with_html_tags_are_always_escaped() -> None:
+    raw = "<b>not markup</b> & Co"
+    assert render(Text("Prefix: ", raw), target=TelegramHTML) == "Prefix: &lt;b&gt;not markup&lt;/b&gt; &amp; Co"
+    assert render(Text("Prefix: ", raw), target=Plain) == "Prefix: <b>not markup</b> & Co"
 
 
 def test_format_widget_uses_current_data_and_escapes_html():

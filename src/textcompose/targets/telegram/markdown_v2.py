@@ -2,11 +2,10 @@ import re
 from typing import Any
 from urllib.parse import urlencode
 
-from textcompose.core.errors import RenderError
 from textcompose.core.node import Kind
 from textcompose.core.runtime.frame import Frame
 from textcompose.targets.telegram.base import TelegramTarget
-from textcompose.targets.telegram.tree import CustomLeaf, Span, TelegramNode, tree_plain_text
+from textcompose.targets.telegram.tree import Span, TelegramNode, tree_plain_text
 
 __all__ = [
     "TelegramMarkdownV2",
@@ -105,8 +104,6 @@ def serialize_telegram_markdown_v2(node: TelegramNode) -> str:
                 inner = render(cur.content)
                 return _quote_mdv2_lines(inner, expandable=True) if inner else ""
             return render(cur.content)
-        if isinstance(cur, CustomLeaf):
-            raise RenderError(f"{type(cur).__name__} cannot be rendered in TelegramMarkdownV2")
         return _escape_mdv2_text(str(cur))
 
     return render(node)
