@@ -21,6 +21,10 @@ from textcompose.nodes.blocks import Row as Rw
 from textcompose.nodes.blocks import Section as Sec
 from textcompose.nodes.blocks import Table as Tbl
 from textcompose.nodes.blocks import Thinking as Think
+from textcompose.nodes.blocks import Tree as Tre
+from textcompose.nodes.blocks import TreeLayout as TLay
+from textcompose.nodes.blocks import TreeStyle as TSty
+from textcompose.nodes.blocks import TreeStylePreset as TSP
 from textcompose.nodes.control import For as Loop
 from textcompose.nodes.control import Group as G
 from textcompose.nodes.control import If as Cond
@@ -69,6 +73,7 @@ __all__ = [
     "PQ",
     "RO",
     "TMV2",
+    "TSP",
     "A",
     "B",
     "Bld",
@@ -113,10 +118,13 @@ __all__ = [
     "Sup",
     "Sw",
     "THtml",
+    "TLay",
+    "TSty",
     "Tbl",
     "Think",
     "Tm",
     "Tr",
+    "Tre",
     "Txt",
     "U",
 ]

@@ -26,6 +26,10 @@ from textcompose.nodes.blocks import Row as Row
 from textcompose.nodes.blocks import Section as Section
 from textcompose.nodes.blocks import Table as Table
 from textcompose.nodes.blocks import Thinking as Thinking
+from textcompose.nodes.blocks import Tree as Tree
+from textcompose.nodes.blocks import TreeLayout as TreeLayout
+from textcompose.nodes.blocks import TreeStyle as TreeStyle
+from textcompose.nodes.blocks import TreeStylePreset as TreeStylePreset
 from textcompose.nodes.control import For as For
 from textcompose.nodes.control import Group as Group
 from textcompose.nodes.control import If as If
@@ -119,5 +123,9 @@ __all__ = [
     "Thinking",
     "Time",
     "Tr",
+    "Tree",
+    "TreeLayout",
+    "TreeStyle",
+    "TreeStylePreset",
     "Underline",
 ]

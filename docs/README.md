@@ -15,6 +15,7 @@
 ## Guides by topic
 
 - [Nodes and runtime filters](components.md) for composing messages and reading render data
+- [Tree](tree.md) for nested text trees, layout, and connector styles
 - [Python syntax](python-syntax.md) for expressions, collections, and composition operators
 - [Targets](targets.md) for accepted target values, output types, and formatting support
 - [Options and limits](options-and-policies.md) for target options and validation policies

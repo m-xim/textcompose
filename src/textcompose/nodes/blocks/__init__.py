@@ -43,6 +43,12 @@ from textcompose.nodes.blocks.tables import (
     TableCellKind,
     TableRowKind,
 )
+from textcompose.nodes.blocks.trees import (
+    Tree,
+    TreeLayout,
+    TreeStyle,
+    TreeStylePreset,
+)
 
 __all__ = [
     "H1",
@@ -78,4 +84,8 @@ __all__ = [
     "TableCellKind",
     "TableRowKind",
     "Thinking",
+    "Tree",
+    "TreeLayout",
+    "TreeStyle",
+    "TreeStylePreset",
 ]
