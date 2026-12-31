@@ -137,7 +137,7 @@ class TelegramTarget[Out](Target[Out]):
     def render_emoji(self, fallback: TelegramNode, identifier: str | None) -> TelegramNode:
         if fallback is None or identifier is None:
             return fallback
-        return Span("custom_emoji", tree_plain_text(fallback), custom_emoji_id=identifier, atomic=True)
+        return Span("custom_emoji", tree_plain_text(fallback), custom_emoji_id=identifier)
 
     @renders(Time)
     def render_time(self, dt: datetime | int, fmt: str | None, text: TelegramNode) -> TelegramNode:

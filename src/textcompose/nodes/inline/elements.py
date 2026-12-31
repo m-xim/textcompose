@@ -3,13 +3,17 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
-from typing import Annotated, Any, Final, Literal, Self
+from typing import TYPE_CHECKING, Annotated, Any, Final, Literal, Self
 
 from textcompose.core.errors import ComposeError
 from textcompose.core.format import Target
 from textcompose.core.node import Content, Inline, Kind, Lazy, Node, NodeOpts, Option
 from textcompose.core.registry import renders
 from textcompose.core.require import Require
+from textcompose.core.runtime.frame import Fn, Frame
+
+if TYPE_CHECKING:
+    from textcompose.core.compiler import Compiler
 
 
 class Text(Node[Inline]):
@@ -49,6 +53,19 @@ class EntityOptions[V = Lazy[str]](Option[Text]):
 
     kind: EntityKind
     value: V
+
+    def compile_option(self, compiler: Compiler, *, allow_none: bool = False) -> Fn:
+        if allow_none and self.value is None:
+            return compiler.fmt.resolve_object(EntityOptions(kind=self.kind, value=None))
+        value = compiler.compile_raw(self.value)
+
+        def resolve(frame: Frame) -> EntityOptions[str]:
+            resolved = value(frame)
+            if not isinstance(resolved, str):
+                raise ComposeError("Explicit entity value must be a string")
+            return EntityOptions(kind=self.kind, value=resolved)
+
+        return compiler.fold(resolve, value)
 
 
 class Bold(Node[Inline]):

@@ -5,7 +5,7 @@ from textcompose.core.compiler import Compiler
 from textcompose.core.errors import ComposeError
 from textcompose.core.node import Block
 from textcompose.core.registry import renders, resolves
-from textcompose.core.runtime.frame import Fn, Frame
+from textcompose.core.runtime.frame import Fn
 from textcompose.nodes.blocks import Button
 from textcompose.nodes.inline import (
     Bold,
@@ -58,15 +58,7 @@ from textcompose.targets.text import format_time_fallback
 class RichInlineRenders:
     @resolves(EntityOptions)
     def resolve_entity_options(self, options: EntityOptions[Any], compiler: Compiler) -> Fn:
-        value = compiler.compile_raw(options.value)
-
-        def resolve(frame: Frame) -> EntityOptions[str]:
-            resolved = value(frame)
-            if not isinstance(resolved, str):
-                raise ComposeError("Explicit entity value must be a string")
-            return EntityOptions(kind=options.kind, value=resolved)
-
-        return compiler.fold(resolve, value)
+        return options.compile_option(compiler)
 
     @renders(Text)
     def render_text(

@@ -113,3 +113,12 @@ def test_nested_templates_keep_render_frame_concurrently():
     with ThreadPoolExecutor(max_workers=2) as pool:
         results = list(pool.map(lambda label: renderer({"item": Item()}, jinja_env=env, label=label), ["A", "B"]))
     assert results == ["<b>A</b> <b>A</b>", "<b>B</b> <b>B</b>"]
+
+
+def test_jinja_inline_node_interpolation_does_not_invoke_root_packing():
+    class WrappedHTML(t.TelegramHTML):
+        def pack_root(self, value, root_kind, frame):
+            return f"[ROOT]{super().pack_root(value, root_kind, frame)}[/ROOT]"
+
+    view = Jinja("Hello {{ badge }}!", markup="html")
+    assert tc.render(view, {"badge": n.Bold("Ada")}, target=WrappedHTML) == "[ROOT]Hello <b>Ada</b>![/ROOT]"

@@ -65,6 +65,14 @@ class Target[Out](ABC):
         """Convert a trusted `__html__()` string into the target's intermediate representation."""
         return normalize_empty(markup)
 
+    def serialize_html_fragment(self, value: Any) -> str:
+        """Serialize an evaluated inline fragment into HTML markup (used by HTML template integrations)."""
+        if value is None:
+            return ""
+        if isinstance(value, str):
+            return value
+        raise ComposeError("Jinja cannot interpolate native output objects")
+
     def detect_media_kind(self, src: str, declared: str = "auto") -> str:
         return detect_media_kind(src, declared)
 

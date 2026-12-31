@@ -62,10 +62,7 @@ class Jinja(Node[Inline]):
                 if isinstance(value, Node):
                     if html:
                         raw_fragment = compiler.render_live_node(value, frame, expected_kind=Inline)
-                        result = fmt.pack_root(raw_fragment, Inline, frame) if raw_fragment is not None else ""
-                        if not isinstance(result, str):
-                            raise ComposeError("Jinja cannot interpolate native output objects")
-                        return JinjaMarkup(result)
+                        return JinjaMarkup(fmt.serialize_html_fragment(raw_fragment))
                     # Importing Compiler at module load would create a cycle through the inline node registry.
                     from textcompose.core.compiler import Compiler
                     from textcompose.targets.plain import Plain

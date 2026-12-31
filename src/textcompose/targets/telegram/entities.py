@@ -1,13 +1,13 @@
 from typing import Any
 
 from textcompose.core.compiler import Compiler
-from textcompose.core.errors import ComposeError
+from textcompose.core.errors import ComposeError, RenderError
 from textcompose.core.node import Kind, Lazy
 from textcompose.core.registry import renders, resolves
 from textcompose.core.runtime.frame import Fn, Frame
 from textcompose.nodes.inline import EntityKind, EntityOptions, Text
 from textcompose.targets.telegram.base import TelegramTarget
-from textcompose.targets.telegram.tree import Span, TelegramNode, tree_plain_text, utf16_len
+from textcompose.targets.telegram.tree import CustomLeaf, Span, TelegramNode, tree_plain_text, utf16_len
 from textcompose.targets.telegram.types import MessageEntityDict, TelegramEntityType, TelegramTextMessageDict
 
 __all__ = [
@@ -56,6 +56,8 @@ def serialize_telegram_entities(node: TelegramNode) -> TelegramTextMessageDict:
             for part in cur:
                 walk(part)
             return
+        if isinstance(cur, CustomLeaf):
+            raise RenderError(f"{type(cur).__name__} cannot be rendered in TelegramEntities")
         if isinstance(cur, Span):
             start = pos
             slot_idx = len(entities)
@@ -96,17 +98,7 @@ class TelegramEntities(TelegramTarget[TelegramTextMessageDict]):
 
     @resolves(EntityOptions)
     def resolve_entity_options(self, options: EntityOptions[Any], compiler: Compiler) -> Fn:
-        if options.value is None:
-            return compiler.fmt.resolve_object(EntityOptions(kind=options.kind, value=None))
-        value = compiler.compile_raw(options.value)
-
-        def resolve(frame: Frame) -> EntityOptions[str]:
-            resolved = value(frame)
-            if not isinstance(resolved, str):
-                raise ComposeError("Explicit entity value must be a string")
-            return EntityOptions(kind=options.kind, value=resolved)
-
-        return compiler.fold(resolve, value)
+        return options.compile_option(compiler, allow_none=True)
 
     @renders(Text)
     def render_text(

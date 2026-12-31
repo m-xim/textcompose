@@ -99,6 +99,7 @@ def truncate_dom(value: Any, max_chars: int) -> html.HtmlElement | str:
         return text("…")
     root = deepcopy(value) if isinstance(value, html.HtmlElement) else join([str(value)])
     remaining = max_chars - 1
+    ellipsis_embedded = False
     last: tuple[html.HtmlElement, str] | None = None
 
     def append_text(
@@ -111,7 +112,7 @@ def truncate_dom(value: Any, max_chars: int) -> html.HtmlElement | str:
         return (prev, "tail")
 
     def walk(el: html.HtmlElement) -> bool:
-        nonlocal remaining, last
+        nonlocal remaining, ellipsis_embedded, last
         if el.tag in ("tc-anchor", "hr", "input"):
             return True
         if el.tag == "br":
@@ -127,7 +128,8 @@ def truncate_dom(value: Any, max_chars: int) -> html.HtmlElement | str:
             if len(expr) > remaining:
                 el.set("data-latex", expr[:remaining] + "…")
                 remaining = 0
-                last = (el, "math_done")
+                ellipsis_embedded = True
+                last = (el, "tail")
                 return True
             remaining -= len(expr)
             last = (el, "tail")
@@ -175,7 +177,7 @@ def truncate_dom(value: Any, max_chars: int) -> html.HtmlElement | str:
     walk(root)
     if last is None:
         return text("…")
-    target_el, field = last
-    if field != "math_done":
+    if not ellipsis_embedded:
+        target_el, field = last
         setattr(target_el, field, (getattr(target_el, field) or "") + "…")
     return root
