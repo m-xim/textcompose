@@ -82,14 +82,14 @@ See the [policy source](../src/textcompose/core/policy.py) for fields and defaul
 
 Import these presets from `textcompose.targets.telegram_rich`:
 
-- `TELEGRAM_RICH_POLICY`: `nesting_mode="strict"`, `limit_mode="truncate"`, `max_blocks=500`, `max_chars=32_000`, `disallowed_inside=TELEGRAM_RICH_DISALLOWED_INSIDE`, and a `max_text_length` limit check at `4096`.
-- `TELEGRAM_RICH_CAPTION_POLICY`: copy of `TELEGRAM_RICH_POLICY` with `max_caption_length` limit check at `1024`.
+- `TELEGRAM_RICH_POLICY`: `nesting_mode="strict"`, `limit_mode="truncate"`, `max_blocks=500`, `max_chars=32_000`, and `disallowed_inside=TELEGRAM_RICH_DISALLOWED_INSIDE`.
+- `TELEGRAM_RICH_CAPTION_POLICY`: copy of `TELEGRAM_RICH_POLICY` with `max_chars=1024`.
 
 `TELEGRAM_RICH_DISALLOWED_INSIDE` prevents:
 - Inside `Code`: `Bold`, `Italic`, `Underline`, `Strike`, `Spoiler`, `Mark`, `Sub`, `Sup`, `Link`, `Mention`, `Ref`.
 - Inside `Heading`: `Quote`, `Table`, `List`, `CodeBlock`, `Media`, `Gallery`, `Map`, `Buttons`.
 - Inside `PullQuote`: `Quote`, `Table`, `List`, `CodeBlock`.
 
-The post-render length check can raise `LimitError` after truncation. For example, a message might fit `max_chars=32_000` while exceeding the default `max_text_length` check at 4096. To truncate within a smaller budget and keep the other preset rules, use `replace(TELEGRAM_RICH_POLICY, max_chars=4096)`.
+To raise `LimitError` instead of truncating, use `replace(TELEGRAM_RICH_POLICY, limit_mode="strict")`. To truncate within a smaller budget while keeping the other preset rules, use `replace(TELEGRAM_RICH_POLICY, max_chars=4096)`.
 
 Use `count_rich_message_chars(message)` to measure a Rich payload and `make_max_length_limit(max_length, name="max_length")` to create a callback for `Policy.limits`. Both are exported from `textcompose.targets.telegram_rich`.
