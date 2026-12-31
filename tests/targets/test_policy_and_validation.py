@@ -14,6 +14,7 @@ from textcompose.targets.telegram_rich import (
     TELEGRAM_RICH_CAPTION_POLICY,
     TELEGRAM_RICH_POLICY,
     TelegramRich,
+    count_rich_message_chars,
     make_max_length_limit,
 )
 
@@ -58,21 +59,35 @@ def test_ignore_nesting_allows_disallowed_node():
     assert msg["blocks"][0]["type"] == "paragraph"
 
 
+def test_default_rich_policy_allows_long_messages_and_truncates_at_max_chars():
+    long_msg = render(Paragraph("x" * 5000), target=TelegramRich)
+    assert count_rich_message_chars(long_msg) == 5000
+
+    truncated = render(Paragraph("x" * 32_500), target=TelegramRich)
+    assert count_rich_message_chars(truncated) == 32_000
+    assert truncated["blocks"] == [{"type": "paragraph", "text": "x" * 31_999 + "…"}]
+
+
 def test_limit_error_raised_and_has_metadata():
-    tree = Paragraph("x" * 4097)
+    strict_policy = replace(TELEGRAM_RICH_POLICY, limit_mode="strict")
     with pytest.raises(LimitError) as exc_info:
-        render(tree, target=TelegramRich)
+        render(Paragraph("x" * 32_001), target=TelegramRich, policy=strict_policy)
     err = exc_info.value
-    assert err.limit_name == "max_text_length"
-    assert err.actual == 4097
-    assert err.limit == 4096
+    assert err.limit_name == "max_chars"
+    assert err.actual == 32_001
+    assert err.limit == 32_000
 
 
 def test_caption_policy_and_custom_limit_override():
-    tree = Paragraph("a" * 1025)
+    truncated = render(Paragraph("a" * 1025), target=TelegramRich, policy=TELEGRAM_RICH_CAPTION_POLICY)
+    assert count_rich_message_chars(truncated) == 1024
+    assert truncated["blocks"] == [{"type": "paragraph", "text": "a" * 1023 + "…"}]
+
+    strict_caption = replace(TELEGRAM_RICH_CAPTION_POLICY, limit_mode="strict")
     with pytest.raises(LimitError) as exc_info:
-        render(tree, target=TelegramRich, policy=TELEGRAM_RICH_CAPTION_POLICY)
-    assert exc_info.value.limit_name == "max_caption_length"
+        render(Paragraph("a" * 1025), target=TelegramRich, policy=strict_caption)
+    assert exc_info.value.limit_name == "max_chars"
+    assert exc_info.value.actual == 1025
     assert exc_info.value.limit == 1024
 
     tight = Policy(limits=(make_max_length_limit(5, name="tiny"),))
@@ -84,9 +99,14 @@ def test_caption_policy_and_custom_limit_override():
 
 
 def test_limit_mode_ignore_disables_checks():
-    policy = replace(TELEGRAM_RICH_POLICY, limit_mode="ignore")
-    msg = render(Paragraph("x" * 5000), target=TelegramRich, policy=policy)
+    policy = replace(
+        TELEGRAM_RICH_POLICY,
+        limit_mode="ignore",
+        limits=(make_max_length_limit(5, name="tiny"),),
+    )
+    msg = render(Paragraph("x" * 32_500), target=TelegramRich, policy=policy)
     assert len(msg["blocks"]) == 1
+    assert count_rich_message_chars(msg) == 32_500
 
 
 def test_default_policy_for_plain_has_no_restrictions():

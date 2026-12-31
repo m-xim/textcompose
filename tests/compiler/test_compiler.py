@@ -5,7 +5,7 @@ unused parameter skipping, caching, and writing custom extensions BOTH with and 
 import gc
 import weakref
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from threading import Barrier
 from typing import TYPE_CHECKING, Any
@@ -30,7 +30,7 @@ from textcompose.nodes.inline import TelegramHTML as TelegramHTMLNode
 from textcompose.targets.gfm import GitHubFlavoredMarkdown
 from textcompose.targets.plain import Plain
 from textcompose.targets.telegram.html import TelegramHTML
-from textcompose.targets.telegram_rich import RichBlock, TelegramRich
+from textcompose.targets.telegram_rich import TELEGRAM_RICH_POLICY, RichBlock, TelegramRich
 
 if TYPE_CHECKING:
     type _RendererReturn = str
@@ -387,7 +387,11 @@ def test_validation_and_errors_happen_at_compile_time_before_any_render() -> Non
 
     # 8. Static constant exceeding format limit fails at `compile(...)`
     with pytest.raises(LimitError):
-        compile(Paragraph("x" * 5000), TelegramRich)
+        compile(
+            Paragraph("x" * 32_001),
+            TelegramRich,
+            policy=replace(TELEGRAM_RICH_POLICY, limit_mode="strict"),
+        )
 
 
 def test_unused_parameter_slot_is_not_compiled_or_evaluated_at_render() -> None:
