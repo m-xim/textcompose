@@ -77,7 +77,19 @@ An empty `Section` omits both its body and title. Give it `open=True` or `open=F
 
 Use `Item(..., checked=True)` or `checked=False` for a checklist. A [table](targets-and-integrations.md#render-a-github-checklist) accepts tuples or lists as rows. Use `Row` and `Cell` when you need headers, alignment, or spans on a [compatible target](targets.md#target-support-matrix).
 
-For media, buttons, draft status, or native blocks, see [Telegram Rich messages](targets.md#telegram-rich-messages).
+For media, buttons, draft status, or native blocks, see [Telegram Rich messages](targets.md#telegram-rich-messages). A gallery can mix declared media with a render-time loop; use `mode="blocks"` and return only `Media` nodes from the loop:
+
+```python
+n.Gallery(
+    n.Media(tc.D.cover_url, kind="photo"),
+    n.For(tc.D.photos, mode="blocks")[
+        n.Media(tc.L.item.url, kind="photo")
+    ],
+    layout="collage",
+)
+```
+
+Each loop result becomes another media item in the same gallery. Empty loops add no items. `For(more=...)` is not supported inside a gallery because its extra content is not media.
 
 ## Inline nodes
 

@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING, Annotated, Final, Literal, Self
 from textcompose.core.errors import ComposeError
 from textcompose.core.node import Block, Container, Content, Inline, Lazy, Node, NodeOpts
 from textcompose.core.require import Require
-from textcompose.core.runtime.frame import NONE_CONST, Fn
+from textcompose.core.runtime.frame import NONE_CONST, Fn, Frame
 
 if TYPE_CHECKING:
     from textcompose.core.compiler import Compiler
@@ -45,7 +45,7 @@ class Gallery(Container[Block, Block]):
 
     def __init__(
         self,
-        *media: Annotated[Media, Require()],
+        *media: Annotated[Content[Block], Require()],
         layout: Literal["collage", "slideshow"] = "collage",
         caption: Content[Inline] = None,
         when: Lazy[bool] | None = None,
@@ -55,3 +55,22 @@ class Gallery(Container[Block, Block]):
         self.media: Final = media
         self.layout: Final = layout
         self.caption: Final = caption
+
+    def compile(self, compiler: Compiler, required_slots: dict[str, Fn] | None = None) -> Fn:
+        if required_slots is None:
+            raise ComposeError("Gallery.compile requires evaluated required_slots")
+
+        media_fn = required_slots["media"]
+
+        def flatten_media(frame: Frame) -> list[object] | None:
+            rendered = media_fn(frame)
+            if rendered is None:
+                return None
+            media = [
+                item
+                for value in rendered
+                for item in (value if isinstance(value, list) else [value])
+            ]
+            return media or None
+
+        return compiler.compile_renders(self, {**required_slots, "media": flatten_media})
