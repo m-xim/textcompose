@@ -145,16 +145,12 @@ def test_media_and_code_preserve_literal_entities_and_formatted_captions():
     assert "x &amp;amp; y &lt; z" in html
 
 
-def test_gfm_attributes_are_passed_raw_to_lxml(monkeypatch):
+def test_gfm_attributes_are_passed_raw_to_lxml():
     import textcompose as tc
     from textcompose.nodes import Link, Paragraph
-    from textcompose.targets import GitHubFlavoredMarkdown, html
+    from textcompose.targets import GitHubFlavoredMarkdown
     from textcompose.targets._internal.gfm_fragment import element
 
-    def unexpected_escape(*args, **kwargs):
-        raise AssertionError("GFM attributes must be escaped only by lxml serialization")
-
-    monkeypatch.setattr(html, "escape_attribute", unexpected_escape)
     value = 'a&b <c> "d" &amp;'
     assert element("a", attrs={"href": value}).get("href") == value
     view = Paragraph(Link("go", url=tc.D.url))

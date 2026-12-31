@@ -29,6 +29,7 @@ from textcompose.nodes.inline import Mention as _tc_Mention
 from textcompose.nodes.inline import TelegramHTML as TelegramHTMLNode
 from textcompose.targets.gfm import GitHubFlavoredMarkdown
 from textcompose.targets.plain import Plain
+from textcompose.targets.telegram import Span, TelegramNode
 from textcompose.targets.telegram.html import TelegramHTML
 from textcompose.targets.telegram_rich import TELEGRAM_RICH_POLICY, RichBlock, TelegramRich
 
@@ -279,10 +280,10 @@ def test_constant_folding_evaluates_renders_and_escaping_at_compile_time() -> No
 
     class CountingHTML(TelegramHTML):
         @renders(Bold)
-        def render_bold(self, content: str | None) -> str:
+        def render_bold(self, content: TelegramNode) -> TelegramNode:
             nonlocal render_calls
             render_calls += 1
-            return f"<b>{content}</b>"
+            return super().render_bold(content)
 
     static_doc = Doc(
         H1("Static <Header>"),
@@ -501,8 +502,9 @@ def test_addon_style_1_declarative_node_without_compiler() -> None:
             return f"[{prefix}] {content}"
 
         @renders(TelegramHTML)
-        def _html(self, content: str, prefix: str) -> str:
-            return f"<b>[{prefix}]</b> <tg-spoiler>{content}</tg-spoiler>"
+        def _html(self, content: TelegramNode, prefix: str) -> TelegramNode:
+            shown = content if content is not None else "None"
+            return [Span("bold", f"[{prefix}]"), " ", Span("spoiler", shown)]
 
     r_const = compile(SpoilerBadge("secret", prefix="<warn>"), TelegramHTML)
     assert r_const.is_constant

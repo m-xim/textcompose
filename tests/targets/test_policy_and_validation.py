@@ -7,9 +7,18 @@ import pytest
 from textcompose.api import render
 from textcompose.core.errors import LimitError, NestingError, ValidationError
 from textcompose.core.policy import DEFAULT_POLICY, Policy
-from textcompose.nodes.blocks import Paragraph
+from textcompose.nodes.blocks import Paragraph, PullQuote, Quote
 from textcompose.nodes.control import If
 from textcompose.nodes.inline import Bold, Code, Italic
+from textcompose.targets import (
+    TELEGRAM_CAPTION_POLICY,
+    TELEGRAM_POLICY,
+    TelegramEntities,
+    TelegramHTML,
+    TelegramMarkdownV2,
+    count_telegram_entities_chars,
+    count_telegram_html_chars,
+)
 from textcompose.targets.telegram_rich import (
     TELEGRAM_RICH_CAPTION_POLICY,
     TELEGRAM_RICH_POLICY,
@@ -114,3 +123,44 @@ def test_default_policy_for_plain_has_no_restrictions():
     assert DEFAULT_POLICY.disallowed_inside == {}
     out = render(Code(Bold("ok")), target="plain")
     assert out == "ok"
+
+
+@pytest.mark.parametrize("target_cls", [TelegramEntities, TelegramHTML, TelegramMarkdownV2])
+def test_telegram_default_and_caption_policies_across_targets(target_cls):
+    # Default policy enforces Bot API's 4096 UTF-16 code unit limit with formatting-preserving truncation.
+    truncated = render(Paragraph(Bold("x" * 4100)), target=target_cls)
+    if target_cls is TelegramEntities:
+        assert count_telegram_entities_chars(truncated) == 4096
+        assert truncated == {
+            "text": "x" * 4095 + "…",
+            "entities": [{"type": "bold", "offset": 0, "length": 4096}],
+        }
+    elif target_cls is TelegramHTML:
+        assert count_telegram_html_chars(truncated) == 4096
+        assert truncated == f"<b>{'x' * 4095}…</b>"
+    else:
+        assert truncated == f"*{'x' * 4095}…*"
+
+    # Caption policy enforces Bot API's 1024 UTF-16 code unit limit.
+    caption = render(Paragraph(Bold("a" * 1025)), target=target_cls, policy=TELEGRAM_CAPTION_POLICY)
+    if target_cls is TelegramEntities:
+        assert count_telegram_entities_chars(caption) == 1024
+    elif target_cls is TelegramHTML:
+        assert count_telegram_html_chars(caption) == 1024
+    else:
+        assert caption == f"*{'a' * 1023}…*"
+
+    strict = replace(TELEGRAM_POLICY, limit_mode="strict")
+    with pytest.raises(LimitError) as exc_info:
+        render(Paragraph("x" * 4097), target=target_cls, policy=strict)
+    assert exc_info.value.limit_name == "max_chars"
+    assert exc_info.value.actual == 4097
+    assert exc_info.value.limit == 4096
+
+    # Telegram Bot API forbids formatting inside `code` and nested `blockquote`.
+    with pytest.raises(NestingError):
+        render(Code(Bold("secret")), target=target_cls)
+    with pytest.raises(NestingError):
+        render(Quote(Quote(Paragraph("nested"))), target=target_cls)
+    with pytest.raises(NestingError):
+        render(Quote(PullQuote("nested")), target=target_cls)

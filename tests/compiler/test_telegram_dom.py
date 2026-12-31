@@ -1,10 +1,10 @@
 import pytest
+from lxml import html as lxml_html
 
 import textcompose as tc
 from textcompose.core.policy import Policy
 from textcompose.nodes import Bold, Italic, Link, Paragraph, Spoiler
-from textcompose.targets import TelegramHTML
-from textcompose.targets.telegram import _dom
+from textcompose.targets import TelegramEntities, TelegramHTML, TelegramMarkdownV2
 
 
 @pytest.mark.parametrize(
@@ -14,34 +14,42 @@ from textcompose.targets.telegram import _dom
         Bold("", Italic(None), Spoiler(" \u00a0 ")),
         Paragraph("  ", Bold("x"), " \"'&amp;<>\n"),
         Paragraph(Bold("x\r\ny\x00z")),
-        Paragraph(Link(Link("text", url="/inner"), url="/outer")),
+        Paragraph(Link(Bold("text"), url="/outer")),
     ],
 )
-def test_dom_compilation_matches_general_compiler(view):
-    assert tc.compile(view, TelegramHTML)() == tc.compile(view, TelegramHTML, policy=Policy())()
+def test_telegram_tree_compilation_folds_static_constants(view):
+    default_renderer = tc.compile(view, TelegramHTML)
+    assert default_renderer.is_constant
+    assert default_renderer() == tc.compile(view, TelegramHTML, policy=Policy())()
 
 
-def test_literal_widgets_serialize_once_without_parsing(monkeypatch):
-    from textcompose.targets import html
-
+def test_builtin_widgets_never_invoke_lxml_html_parser(monkeypatch):
     def unexpected_parse(*args, **kwargs):
-        pytest.fail("Literal widgets should not need an HTML parser")
+        pytest.fail("Built-in Telegram widgets must not invoke lxml HTML parsing")
 
-    monkeypatch.setattr(html.html, "fragment_fromstring", unexpected_parse)
-    calls = []
-    serialize = _dom.serialize
+    monkeypatch.setattr(lxml_html, "fromstring", unexpected_parse)
+    monkeypatch.setattr(lxml_html, "fragment_fromstring", unexpected_parse)
 
-    def record(fragment):
-        calls.append(fragment)
-        return serialize(fragment)
+    static_renderer = tc.compile(Paragraph("Hi ", Bold(Italic("<Ada>"))), TelegramHTML)
+    assert static_renderer() == "Hi <b><i>&lt;Ada&gt;</i></b>"
 
-    monkeypatch.setattr(_dom, "serialize", record)
-    renderer = tc.compile(Paragraph("Hi ", Bold(Italic("<Ada>"))), TelegramHTML)
-    assert renderer() == renderer() == "Hi <b><i>&lt;Ada&gt;</i></b>"
-    assert len(calls) == 1
+    dynamic_renderer = tc.compile(Paragraph("Hi ", Bold(Italic(tc.D.name))), TelegramHTML)
+    assert dynamic_renderer({"name": "<Ada> & 🚀"}) == "Hi <b><i>&lt;Ada&gt; &amp; 🚀</i></b>"
+
+    entities_renderer = tc.compile(Paragraph("Hi ", Bold(Italic(tc.D.name))), TelegramEntities)
+    assert entities_renderer({"name": "Ada"}) == {
+        "text": "Hi Ada",
+        "entities": [
+            {"type": "bold", "offset": 3, "length": 3},
+            {"type": "italic", "offset": 3, "length": 3},
+        ],
+    }
+
+    md_renderer = tc.compile(Paragraph("Hi ", Bold(Italic(tc.D.name))), TelegramMarkdownV2)
+    assert md_renderer({"name": "Ada!"}) == "Hi *_\rAda\\!_\r*"
 
 
-def test_dynamic_html_remains_contextual():
+def test_dynamic_raw_html_is_sanitized_at_leaf_boundary():
     class Raw:
         def __html__(self):
             return "</b>tail"

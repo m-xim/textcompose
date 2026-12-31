@@ -15,7 +15,8 @@ from textcompose.nodes.blocks import Quote as _tc_Quote
 from textcompose.nodes.inline import Bold
 from textcompose.nodes.inline import Time as _tc_Time
 from textcompose.targets.plain import Plain
-from textcompose.targets.telegram.html import TelegramHTML
+from textcompose.targets.telegram import RawHTML, Span
+from textcompose.targets.telegram.html import TelegramHTML, serialize_telegram_html
 from textcompose.targets.text import TextFormat
 
 
@@ -79,19 +80,22 @@ def test_custom_user_node_and_mro_dispatch_priority() -> None:
             return f"[{tone.upper()}: {content}]"
 
         @renders(TelegramHTML)
-        def _html(self, content: str, tone: str) -> str:
-            return f'<span class="{tone}">{content}</span>'
+        def _html(self, content: Any, tone: str) -> RawHTML | None:
+            from html import escape
 
-    # 1. Exact `@renders(HTML)` on Badge beats `@renders(TextFormat)` on Badge
+            attr = escape(tone, quote=True).replace("&#x27;", "'")
+            return TelegramHTML.raw(f'<span class="{attr}">{serialize_telegram_html(content)}</span>')
+
+    # 1. Exact `@renders(TelegramHTML)` on Badge beats `@renders(TextFormat)` on Badge
     assert render(Badge("ready", tone='ok"x'), target=TelegramHTML) == "<span class='ok\"x'>ready</span>"
     # 2. `Plain` inherits `TextFormat` and uses `_text_default`
     assert render(Badge("ready"), target=Plain) == "[INFO: ready]"
 
-    # 3. Subclass of `HTML` in application code beats `Badge._html`!
+    # 3. Subclass of `TelegramHTML` in application code beats `Badge._html`!
     class CustomHTML(TelegramHTML):
         @renders(Badge)
-        def _custom_badge(self, content: str, tone: str) -> str:
-            return f"<b>[{tone}] {content}</b>"
+        def _custom_badge(self, content: Any, tone: str) -> Span:
+            return Span("bold", [f"[{tone}] ", content])
 
     assert render(Badge("ready", tone="warn"), target=CustomHTML) == "<b>[warn] ready</b>"
 

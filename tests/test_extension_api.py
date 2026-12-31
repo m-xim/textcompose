@@ -15,7 +15,7 @@ from textcompose.ext import (
     renders,
     resolves,
 )
-from textcompose.targets import Plain, TelegramHTML
+from textcompose.targets import Plain, Span, TelegramHTML
 
 
 def test_public_extension_node_and_target_dispatch() -> None:
@@ -59,8 +59,8 @@ def test_custom_compile_can_delegate_to_renders() -> None:
             return f"[{content}]"
 
         @renders(TelegramHTML)
-        def html(self, content: str) -> str:
-            return f"<b>{content}</b>"
+        def html(self, content: Any) -> Span:
+            return Span("bold", content)
 
     class DelegatingBadge(Badge):
         def compile(self, compiler: Compiler) -> Fn:  # ty: ignore[incompatible-method-override]

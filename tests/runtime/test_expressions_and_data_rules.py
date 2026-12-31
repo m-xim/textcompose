@@ -17,6 +17,7 @@ from textcompose.nodes.inline import Bold, Link, Md, Text, Tr
 from textcompose.nodes.inline import TelegramHTML as TelegramHTMLNode
 from textcompose.nodes.inline.template import Format as _tc_Format
 from textcompose.targets.plain import Plain
+from textcompose.targets.telegram import Span
 from textcompose.targets.telegram.html import TelegramHTML
 from textcompose.targets.telegram.html import TelegramHTML as _tc_HTML
 
@@ -259,7 +260,7 @@ def test_builtin_tstring_uses_resolver_inside_a_node() -> None:
         def custom_template(self, template: Template, compiler: Compiler) -> Any:
             if template.interpolations:
                 return compiler.compile_tstring(template)
-            return "<b>resolved</b>"
+            return Span("bold", "resolved")
 
     template = t"original"
     assert render(template, target=CustomHTML) == "<b>resolved</b>"
