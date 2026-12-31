@@ -171,7 +171,7 @@ Use the [installation source from the README](../README.md#install) and add the 
 uv add "textcompose[jinja,aiogram] @ git+https://github.com/m-xim/textcompose@v2"
 ```
 
-Available extras are `aiogram`, `aiogram-dialog`, `aiogram-i18n`, `jinja`, `maxo`, and `sulguk`.
+Available extras are `aiogram`, `aiogram-dialog`, `aiogram-i18n`, `jinja`, and `maxo`.
 
 ## Framework adapters
 
@@ -221,22 +221,5 @@ The render environment exposes `i18n` and `translator` from window data, plus `d
 #### `maxo`
 
 Use the same [widget interface](#dialog-widgets) with `from textcompose.integrations.maxo import ComposeText`. The render environment exposes `i18n` and `translator` from window data, plus `dialog_manager` and `maxo`. Use `tc.C.env.maxo.manager` to access the current manager.
-
-### `sulguk`
-
-```python
-import textcompose as tc
-from textcompose import nodes as n
-from textcompose.integrations.sulguk import SulgukHTML
-
-view = n.Doc(n.Paragraph("First"), n.Paragraph("Second"))
-print(tc.render(view, target=SulgukHTML))
-```
-
-```html
-First<br><br>Second
-```
-
-`SulgukHTML` converts newlines outside `<pre>` to `<br>`. Send the string with the [Sulguk parse mode](targets.md#output-targets).
 
 To add a custom target, node, or parser, see [runtime and extension APIs](runtime-and-extensions.md).

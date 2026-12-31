@@ -20,7 +20,7 @@ When a node constructor exposes `opts=`, pass options at construction or attach 
 
 Options are matched by `Option` type and target class MRO at compile time:
 - Options scoped to an unrelated target are ignored and their `Lazy` expressions are never compiled or evaluated.
-- Subclass targets (such as `SulgukHTML(TelegramHTML)`) inherit options scoped to their parent target.
+- Subclass targets inherit options scoped to their parent target.
 - `repr(node)` prints attached options with their target prefix.
 
 ### Built-in `TelegramRich` option factories

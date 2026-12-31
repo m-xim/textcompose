@@ -58,9 +58,6 @@ jinja = [
 maxo = [
   "maxo>=0.10,<0.11",
 ]
-sulguk = [
-  "sulguk>=0.13,<1",
-]
 
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]
@@ -74,7 +71,7 @@ dev = [
   "pytest>=9.2,<10",
   "pytest-randomly>=4.0,<6",
   "pytest-timeout>=2.4,<3",
-  "textcompose[aiogram,aiogram-dialog,aiogram-i18n,jinja,maxo,sulguk]",
+  "textcompose[aiogram,aiogram-dialog,aiogram-i18n,jinja,maxo]",
 ]
 lint = [
   "ruff>=0.17,<1",
@@ -171,7 +168,6 @@ ban-relative-imports = "all"
 "aiogram_i18n".msg = "Only textcompose.integrations.aiogram_i18n may import aiogram_i18n: textcompose[aiogram-i18n] is optional."
 "maxo".msg = "Only textcompose.integrations.maxo may import maxo: textcompose[maxo] is optional."
 "jinja2".msg = "Only textcompose.integrations.jinja may import jinja2: textcompose[jinja] is optional."
-"sulguk".msg = "Only textcompose.integrations.sulguk may import sulguk: textcompose[sulguk] is optional."
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*" = ["E402", "E711", "INP001", "N811", "PT006", "PT011", "PT012", "PT018", "S101", "S102", "S105", "S106", "S701", "SLOT000", "TID251"]
@@ -182,7 +178,6 @@ ban-relative-imports = "all"
 "src/textcompose/integrations/aiogram_dialog.py" = ["TID251"]
 "src/textcompose/integrations/aiogram_i18n.py" = ["TID251"]
 "src/textcompose/integrations/maxo.py" = ["TID251"]
-"src/textcompose/integrations/sulguk.py" = ["TID251"]
 
 [tool.typos.files]
 extend-exclude = [

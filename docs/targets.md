@@ -13,13 +13,12 @@ Pass a target class, configured instance, or supported string alias to `tc.rende
 | `TelegramMarkdownV2` | `textcompose.targets` | `"telegram_markdown_v2"` | `str` | `"MarkdownV2"` |
 | `GitHubFlavoredMarkdown` | `textcompose.targets` | `"gfm"`, `"github_flavored_markdown"` | `str` | `None` |
 | `TelegramRich` | `textcompose.targets.telegram_rich` | — | `InputRichMessageDict` | `None` |
-| `SulgukHTML` | `textcompose.integrations.sulguk` | — | `str` | `SULGUK_PARSE_MODE` |
 
-For Telegram strings, pass `renderer.parse_mode` with the rendered text, without escaping it again. The MarkdownV2 target requires the [`aiogram` extra](targets-and-integrations.md#install-optional-integrations). For `SulgukHTML`, see [the Sulguk adapter](targets-and-integrations.md#sulguk).
+For Telegram strings, pass `renderer.parse_mode` with the rendered text, without escaping it again. The MarkdownV2 target requires the [`aiogram` extra](targets-and-integrations.md#install-optional-integrations).
 
 ### Configure a target
 
-All targets accept [`policy=`](options-and-policies.md#policies-and-limits-tcpolicy). String targets accept `block_sep="\n\n"` to control the separator used when joining blocks. `TelegramHTML` and `SulgukHTML` accept `escape=True`; keep it enabled for dynamic text. `GitHubFlavoredMarkdown(hard_breaks=True)` emits Markdown hard breaks for newlines in inline text. [Telegram Rich](#telegram-rich-messages) accepts message-level metadata.
+All targets accept [`policy=`](options-and-policies.md#policies-and-limits-tcpolicy). String targets accept `block_sep="\n\n"` to control the separator used when joining blocks. `TelegramHTML` accepts `escape=True`; keep it enabled for dynamic text. `GitHubFlavoredMarkdown(hard_breaks=True)` emits Markdown hard breaks for newlines in inline text. [Telegram Rich](#telegram-rich-messages) accepts message-level metadata.
 
 ```python
 import textcompose as tc
@@ -38,7 +37,7 @@ Ready to deploy
 
 ## Target support matrix
 
-See [limits](options-and-policies.md#policies-and-limits-tcpolicy) for budget behavior. Sulguk inherits Telegram HTML rendering with different newline handling.
+See [limits](options-and-policies.md#policies-and-limits-tcpolicy) for budget behavior.
 
 | Feature | Plain | Telegram HTML | Telegram MarkdownV2 | GFM | Telegram Rich |
 | --- | --- | --- | --- | --- | --- |
