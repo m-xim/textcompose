@@ -163,7 +163,7 @@ ignore = [
 ban-relative-imports = "all"
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
-"aiogram".msg = "Only textcompose.targets.telegram.markdown_v2 and textcompose.integrations.aiogram may import aiogram: textcompose[aiogram] is optional."
+"aiogram".msg = "Only textcompose.integrations.aiogram may import aiogram: textcompose[aiogram] is optional."
 "aiogram_dialog".msg = "Only textcompose.integrations.aiogram_dialog may import aiogram_dialog: textcompose[aiogram-dialog] is optional."
 "aiogram_i18n".msg = "Only textcompose.integrations.aiogram_i18n may import aiogram_i18n: textcompose[aiogram-i18n] is optional."
 "maxo".msg = "Only textcompose.integrations.maxo may import maxo: textcompose[maxo] is optional."
@@ -173,7 +173,6 @@ ban-relative-imports = "all"
 "tests/**/*" = ["E402", "E711", "INP001", "N811", "PT006", "PT011", "PT012", "PT018", "S101", "S102", "S105", "S106", "S701", "SLOT000", "TID251"]
 "src/textcompose/nodes/aliases.py" = ["N814", "N817"]
 "src/textcompose/integrations/jinja.py" = ["S701", "S704", "TID251"]
-"src/textcompose/targets/telegram/**/*" = ["TID251"]
 "src/textcompose/integrations/aiogram.py" = ["TID251"]
 "src/textcompose/integrations/aiogram_dialog.py" = ["TID251"]
 "src/textcompose/integrations/aiogram_i18n.py" = ["TID251"]

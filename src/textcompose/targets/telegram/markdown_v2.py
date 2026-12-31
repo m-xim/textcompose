@@ -1,253 +1,123 @@
 import re
-from datetime import datetime
-from functools import lru_cache
-from typing import TYPE_CHECKING, Any, overload
+from typing import Any
+from urllib.parse import urlencode
 
-from textcompose.core.node import Block, Node
-from textcompose.core.registry import renders
-from textcompose.nodes.blocks import (
-    Button,
-    Buttons,
-    CodeBlock,
-    Footer,
-    Heading,
-    List,
-    Map,
-    Media,
-    PullQuote,
-    Quote,
-    Section,
-    Table,
-)
-from textcompose.nodes.blocks._internal.table_types import RenderedCell
-from textcompose.nodes.inline import (
-    Bold,
-    Code,
-    Emoji,
-    Italic,
-    Link,
-    Mark,
-    Math,
-    Mention,
-    Spoiler,
-    Strike,
-    Time,
-    Underline,
-)
-from textcompose.targets._internal.truncation import markdown_text, truncate_escaped
-from textcompose.targets.telegram import _shared
-from textcompose.targets.text import (
-    TextFormat,
-    format_time_fallback,
-    render_gfm_table,
-    render_text_list,
-)
+from textcompose.core.node import Kind
+from textcompose.core.runtime.frame import Frame
+from textcompose.targets.telegram.base import TelegramTarget
+from textcompose.targets.telegram.tree import Span, TelegramNode, tree_plain_text
 
-if TYPE_CHECKING:
-    from aiogram.utils.text_decorations import MarkdownDecoration
+__all__ = [
+    "TelegramMarkdownV2",
+    "serialize_telegram_markdown_v2",
+]
+
+_MDV2_ESCAPE_RE = re.compile(r"([_*\[\]()~`>#+\-=|{}.!\\])")
+_INVALID_PRE_LANG_RE = re.compile(r"[\s\x00`]")
 
 
-@lru_cache(maxsize=1)
-def get_markdown_decoration() -> MarkdownDecoration:
-    # aiogram is optional, so load its Telegram-specific serializer only when this target runs.
-    try:
-        from aiogram.utils.text_decorations import markdown_decoration
-    except ImportError as error:
-        raise ImportError("TelegramMarkdownV2 requires the optional 'aiogram' extra") from error
-    return markdown_decoration
+def _escape_mdv2_text(value: str) -> str:
+    return _MDV2_ESCAPE_RE.sub(r"\\\1", value)
 
 
-@overload
-def format_decoration(method: str, content: str, opening: str, closing: str | None = None) -> str: ...
+def _escape_mdv2_code(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("`", "\\`")
 
 
-@overload
-def format_decoration(method: str, content: None, opening: str, closing: str | None = None) -> None: ...
+def _escape_mdv2_url(url: str) -> str:
+    return url.replace("\\", "\\\\").replace(")", "\\)")
 
 
-def format_decoration(method: str, content: str | None, opening: str, closing: str | None = None) -> str | None:
-    if content is None:
-        return None
-    closing = opening if closing is None else closing
-    if content.startswith(opening) and content.endswith(closing):
-        return content
-    return getattr(get_markdown_decoration(), method)(content)
+def _quote_mdv2_lines(value: str, *, expandable: bool) -> str:
+    body, newline = (value[:-1], "\n") if value.endswith("\n") else (value, "")
+    quoted = "\n".join(f">{line}" for line in body.split("\n")) if body else ""
+    suffix = "||" if expandable else ""
+    return f"{quoted}{suffix}{newline}"
 
 
-class TelegramMarkdownV2(TextFormat):
-    """Telegram `MarkdownV2` string format with full spec-compliant character & URL escaping."""
+def serialize_telegram_markdown_v2(node: TelegramNode) -> str:
+    """Serialize a `TelegramNode` tree into Telegram `MarkdownV2` without any external dependency."""
+    if node is None or node == "":
+        return ""
+    if type(node) is str:
+        return _escape_mdv2_text(node)
+
+    def render(cur: TelegramNode) -> str:
+        if cur is None:
+            return ""
+        if type(cur) is str:
+            return _escape_mdv2_text(cur) if cur else ""
+        if isinstance(cur, list):
+            return "".join(render(part) for part in cur)
+        if isinstance(cur, Span):
+            kind = cur.kind
+            if kind == "bold":
+                inner = render(cur.content)
+                return f"*{inner}*" if inner else ""
+            if kind == "italic":
+                inner = render(cur.content)
+                return f"_\r{inner}_\r" if inner else ""
+            if kind == "underline":
+                inner = render(cur.content)
+                return f"__\r{inner}__\r" if inner else ""
+            if kind == "strikethrough":
+                inner = render(cur.content)
+                return f"~{inner}~" if inner else ""
+            if kind == "spoiler":
+                inner = render(cur.content)
+                return f"||{inner}||" if inner else ""
+            if kind == "code":
+                raw = _escape_mdv2_code(tree_plain_text(cur.content))
+                return f"`{raw}`" if raw else ""
+            if kind == "pre":
+                raw = _escape_mdv2_code(tree_plain_text(cur.content))
+                if not raw:
+                    return ""
+                lang = cur.language
+                if lang and not _INVALID_PRE_LANG_RE.search(lang):
+                    return f"```{lang}\n{raw}\n```"
+                return f"```\n{raw}\n```"
+            if kind == "text_link":
+                inner = render(cur.content)
+                if not inner:
+                    return ""
+                return f"[{inner}]({_escape_mdv2_url(cur.url or '')})"
+            if kind == "custom_emoji":
+                inner = render(cur.content)
+                if not inner:
+                    return ""
+                url = _escape_mdv2_url(f"tg://emoji?id={cur.custom_emoji_id or ''}")
+                return f"![{inner}]({url})"
+            if kind == "date_time":
+                inner = render(cur.content)
+                if not inner:
+                    return ""
+                params: dict[str, str] = {"unix": str(cur.unix_time if cur.unix_time is not None else 0)}
+                if cur.date_time_format:
+                    params["format"] = cur.date_time_format
+                url = _escape_mdv2_url(f"tg://time?{urlencode(params)}")
+                return f"![{inner}]({url})"
+            if kind == "blockquote":
+                inner = render(cur.content)
+                return _quote_mdv2_lines(inner, expandable=False) if inner else ""
+            if kind == "expandable_blockquote":
+                inner = render(cur.content)
+                return _quote_mdv2_lines(inner, expandable=True) if inner else ""
+            return render(cur.content)
+        return _escape_mdv2_text(str(cur))
+
+    return render(node)
+
+
+class TelegramMarkdownV2(TelegramTarget[str]):
+    """Telegram `MarkdownV2` string format with spec-compliant character and URL escaping."""
 
     parse_mode = "MarkdownV2"
 
-    def escape(self, text: str) -> str:
-        return get_markdown_decoration().quote(text)
+    def pack_root(self, value: Any, root_kind: type[Kind] | None, frame: Frame) -> str:
+        return serialize_telegram_markdown_v2(value)
 
-    def escape_param(self, text: str) -> str:
-        link = get_markdown_decoration().link("", text)
-        return link[3:-1]
+    _frame_independent_pack_root = pack_root
 
-    def truncate_result(self, result: str, max_chars: int) -> str:
-        return truncate_escaped(markdown_text(result, telegram=True), max_chars, get_markdown_decoration().quote)
 
-    def render_divider_block(self, node: Node[Any], *, inside_quote: bool = False) -> str:
-        return self.escape("———" if inside_quote else "──────────")
-
-    @staticmethod
-    def unescape_mdv2(escaped: str) -> str:
-        return re.sub(r"\\([_*\[\]()~`>#+\-=|{}.!\\])", r"\1", escaped)
-
-    # --- Inline ---
-    @renders(Bold, Mark)
-    def render_bold(self, content: str | None) -> str | None:
-        return format_decoration("bold", content, "*")
-
-    @renders(Italic)
-    def render_italic(self, content: str | None) -> str | None:
-        return format_decoration("italic", content, "_\r", "_\r")
-
-    @renders(Underline)
-    def render_underline(self, content: str | None) -> str | None:
-        return format_decoration("underline", content, "__\r", "__\r")
-
-    @renders(Strike)
-    def render_strike(self, content: str | None) -> str | None:
-        return format_decoration("strikethrough", content, "~")
-
-    @renders(Spoiler)
-    def render_spoiler(self, content: str | None) -> str | None:
-        return format_decoration("spoiler", content, "||")
-
-    render_sub_sup = _shared.render_sub_sup
-
-    @renders(Code)
-    def render_code(self, content: str) -> str | None:
-        raw = self.unescape_mdv2(content).replace("\\", "\\\\").replace("`", "\\`")
-        return get_markdown_decoration().code(raw)
-
-    render_button = _shared.render_button
-
-    @renders(Link)
-    def render_link(self, content: str, url: str) -> str | None:
-        if url.startswith("#"):
-            return content
-        return get_markdown_decoration().link(content, self.unescape_mdv2(url))
-
-    @renders(Mention)
-    def render_mention(self, content: str, identifier: int | str | None) -> str | None:
-        if identifier is None:
-            return content
-        if isinstance(identifier, str) and identifier.startswith("@"):
-            uname = identifier.removeprefix("@")
-            return get_markdown_decoration().link(content, f"https://t.me/{self.unescape_mdv2(uname)}")
-        uid = str(identifier)
-        return get_markdown_decoration().link(content, f"tg://user?id={uid}")
-
-    @renders(Emoji)
-    def render_emoji(self, fallback: str, identifier: str | None) -> str | None:
-        if identifier is None:
-            return fallback
-        return get_markdown_decoration().custom_emoji(fallback, identifier)
-
-    @renders(Time)
-    def render_time(self, dt: datetime | int, fmt: str | None, text: str | None) -> str:
-        visible = text or self.escape(format_time_fallback(dt, fmt, None))
-        unix_time = dt if isinstance(dt, int) else int(dt.timestamp())
-        return get_markdown_decoration().date_time(visible, unix_time, fmt)
-
-    render_ref = _shared.render_ref
-
-    @renders(Math)
-    def render_math(self, latex: str, node: Math[Any]) -> str | None:
-        raw = self.unescape_mdv2(latex).replace("\\", "\\\\").replace("`", "\\`")
-        is_block = node.effective_kind is Block
-        decoration = get_markdown_decoration()
-        return decoration.pre(raw) if is_block else decoration.code(raw)
-
-    # --- Blocks ---
-    render_doc = _shared.render_doc
-    render_paragraph = _shared.render_paragraph
-
-    @renders(Footer)
-    def render_footer(self, content: str | None) -> str | None:
-        return format_decoration("italic", content, "_\r", "_\r")
-
-    @renders(Heading)
-    def render_heading(self, content: str | None) -> str | None:
-        return format_decoration("bold", content, "*")
-
-    render_anchor = _shared.render_anchor
-
-    @renders(Section)
-    def render_section(self, children: str, title: str | None, open: bool | None) -> str:
-        if open is False:
-            inner = f"{format_decoration('bold', title, '*')}\n{children}" if title else children
-            return get_markdown_decoration().expandable_blockquote(inner)
-        return f"{format_decoration('bold', title, '*')}\n\n{children}" if title else children
-
-    @renders(List)
-    def render_list(self, children: list[tuple[str, bool | None]], ordered: bool, style: str, start: int) -> str:
-        return render_text_list(
-            children,
-            ordered=ordered,
-            style=style,
-            start=start,
-            bullet="•",
-            escape_marker=get_markdown_decoration().quote,
-        )
-
-    @renders(Quote)
-    def render_quote(self, children: str, expandable: bool, credit: str | None) -> str:
-        full = (
-            f"{children}\n{self.escape('— ')}{format_decoration('italic', credit, '_\r', '_\r')}"
-            if credit
-            else children
-        )
-        decoration = get_markdown_decoration()
-        return decoration.expandable_blockquote(full) if expandable else decoration.blockquote(full)
-
-    @renders(PullQuote)
-    def render_pull_quote(self, content: str | None, credit: str | None) -> str | None:
-        if content is None:
-            return None
-        q = format_decoration("italic", f"{self.escape('«')}{content}{self.escape('»')}", "_\r", "_\r")
-        if credit:
-            q = f"{q}\n{self.escape('— ')}{credit}"
-        return get_markdown_decoration().blockquote(q)
-
-    @renders(CodeBlock)
-    def render_code_block(self, code: str, lang: str | None) -> str:
-        raw = code.replace("\\", "\\\\").replace("`", "\\`")
-        decoration = get_markdown_decoration()
-        return decoration.pre_language(raw, lang) if lang else decoration.pre(raw)
-
-    @renders(Table)
-    def render_table(self, children: list[list[RenderedCell]], caption: str | None, align: tuple[str, ...]) -> str:
-        plain_rows: list[list[RenderedCell]] = [
-            [{**c, "text": self.unescape_mdv2(c["text"] or "")} for c in r] for r in children
-        ]
-        tbl = render_gfm_table(plain_rows, caption=None, align=align).replace("\\", "\\\\").replace("`", "\\`")
-        code_blk = get_markdown_decoration().pre(tbl)
-        return f"{format_decoration('bold', caption, '*')}\n{code_blk}" if caption else code_blk
-
-    @renders(Media)
-    def render_media(self, src: str, kind: str, caption: str | None) -> str:
-        label = self.escape(f"[{kind}]")
-        link = get_markdown_decoration().link(label, self.unescape_mdv2(src))
-        return f"{link}\n{caption}" if caption else link
-
-    render_gallery = _shared.render_gallery
-
-    @renders(Map)
-    def render_map(self, coords: tuple[float, float], zoom: int, caption: str | None) -> str:
-        lat, lon = coords
-        url = f"https://maps.google.com/?q={lat},{lon}&z={zoom}"
-        label = caption or self.escape(f"{lat}, {lon}")
-        return get_markdown_decoration().link(label, url)
-
-    @renders(Buttons)
-    def render_buttons(self, buttons: list[tuple[str, str | None, Button]]) -> str:
-        decoration = get_markdown_decoration()
-        parts = [
-            decoration.link(label, self.unescape_mdv2(url)) if url else f"\\[{label}\\]" for label, url, _ in buttons
-        ]
-        return " ".join(parts)
+TelegramMarkdownV2._default_instance = TelegramMarkdownV2()
