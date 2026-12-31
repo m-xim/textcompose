@@ -28,7 +28,7 @@ Options are matched by `Option` type and target class MRO at compile time:
 - **Media.** Attach to `Media`. Credit is a caption field. Spoilers apply to photos, videos, and animations. Width and height apply to videos and animations. Media option values can read render data.
 - **Buttons.** Attach to `Button`. Select exactly one action via `url=`, one of the action fields, or `disabled=True`. The presentation field `style="link"` requires `callback_data`. Use plain text, custom emoji, or date-time in the label. For `web_app` and `login_url`, pass dictionaries with a `url`. For `switch_inline_query_chosen_chat`, pass a dictionary with optional `query` and `allow_user_chats`, `allow_bot_chats`, `allow_group_chats`, or `allow_channel_chats` flags.
 - **Tables.** Attach to `Table` to set the compact, striped, and bordered flags on the Rich table block. Cell alignment and spans are set on [`Cell`](components.md#block-nodes).
-- **Entities.** Attach to `Text` to set an entity value independently from its display text. Choose `EntityKind.HASHTAG`, `CASHTAG`, `BOT_COMMAND`, `MENTION`, `URL`, `EMAIL`, `PHONE`, `BANK_CARD`, or `TON_ADDRESS` from `textcompose.nodes.EntityKind`. The value must resolve to a string. Built-in string targets raise `ComposeError` for explicit entities, including options created via `TelegramRich.entity(...)`.
+- **Entities.** Attach to `Text` to set an explicit entity kind (`EntityKind.HASHTAG`, `CASHTAG`, `BOT_COMMAND`, `MENTION`, `URL`, `EMAIL`, `PHONE`, `BANK_CARD`, or `TON_ADDRESS` from `textcompose.nodes.EntityKind`). `TelegramRich` accepts an independent string `value`; `TelegramEntities` accepts `TelegramEntities.entity(kind=..., value=...)` when the visible text matches the entity value. String targets (`Plain`, `TelegramHTML`, `TelegramMarkdownV2`, `GitHubFlavoredMarkdown`) raise `ComposeError` for explicit entities.
 - **References.** Attach to `Ref` and set `kind="anchor"` for a link to a named `Anchor`, `"definition"` for a named reference, or `"reference"` for a link to one.
 
 `MediaOpts`, `TableOpts`, and `ButtonOpts` are also available directly from `textcompose.targets.telegram_rich`. See [target support](targets.md#target-support-matrix) for fallbacks.
@@ -72,11 +72,24 @@ Weekl…
 ### What happens when a rule is exceeded
 
 - **Nesting:** `strict` raises `NestingError` at compilation. `coerce` uses a matching entry in `coerce_rules` or unwraps the offending node's content. `ignore` bypasses nesting checks. A custom coercion callback receives `(node, compiler, frame)`, plus a dictionary of evaluated required slots for nodes with such slots.
-- **Length:** For string targets, strict `max_chars` counts the serialized string, including markup and escapes. In truncate mode a markup target can strip formatting and escape the shortened visible text again. For Telegram Rich, `max_chars` counts visible characters and `max_blocks` counts blocks recursively, including those in containers and list items.
+- **Length:** Limits are evaluated on the target's intermediate structure before final serialization, so `truncate` mode preserves balanced tags, spans, and entities without re-parsing output strings. For `TelegramEntities`, `TelegramHTML`, and `TelegramMarkdownV2`, `max_chars` counts visible text in UTF-16 code units (matching Telegram Bot API). For `Plain`, `GitHubFlavoredMarkdown`, and `TelegramRich`, `max_chars` counts visible Unicode characters (`TelegramRich` also counts `max_blocks` recursively across containers and list items).
 - **Budget scope:** `max_chars=0` means unlimited. Use `max_blocks` with Telegram Rich. String targets reject a block budget unless limit checks are disabled.
 - **Extra checks:** Custom limits receive the output after truncation. See [rendering errors](runtime-and-extensions.md#errors) for diagnosing failures.
 
 See the [policy source](../src/textcompose/core/policy.py) for fields and defaults.
+
+### Built-in Telegram policies
+
+Import these presets from `textcompose.targets` (or `textcompose.targets.telegram`):
+
+- `TELEGRAM_POLICY` (default for `TelegramEntities`, `TelegramHTML`, and `TelegramMarkdownV2`): `nesting_mode="strict"`, `limit_mode="truncate"`, `max_chars=4096` (UTF-16 visible code units per Telegram Bot API `sendMessage`), and `disallowed_inside=TELEGRAM_DISALLOWED_INSIDE`.
+- `TELEGRAM_CAPTION_POLICY`: copy of `TELEGRAM_POLICY` with `max_chars=1024` (UTF-16 visible code units per Telegram Bot API media captions).
+
+`TELEGRAM_DISALLOWED_INSIDE` prevents:
+- Inside `Code`: inline formatting and entities (`Bold`, `Italic`, `Underline`, `Strike`, `Spoiler`, `Mark`, `Sub`, `Sup`, `Link`, `Mention`, `Ref`, `Emoji`, `Time`, `Code`, `Math`).
+- Inside `Quote` / `PullQuote`: nested `Quote` and `PullQuote`.
+
+Use `count_telegram_entities_chars(message)`, `count_telegram_html_chars(markup)`, or `count_telegram_tree_chars(node)` to measure visible UTF-16 code units.
 
 ### Built-in Telegram Rich policies
 

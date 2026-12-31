@@ -175,26 +175,31 @@ Available extras are `aiogram`, `aiogram-dialog`, `aiogram-i18n`, `jinja`, and `
 
 ## Framework adapters
 
-### aiogram Rich Messages
+### aiogram messages and entities
 
 Install the [`aiogram` extra](#install-optional-integrations).
 
 ```python
 import textcompose as tc
-from textcompose import nodes as n
-from textcompose.integrations.aiogram import to_aiogram_rich_message
+from textcompose import nodes as n, targets as t
+from textcompose.integrations.aiogram import to_aiogram_entities, to_aiogram_rich_message
 from textcompose.targets.telegram_rich import TelegramRich
 
-payload = tc.render(n.Paragraph("Ready"), target=TelegramRich)
-rich_message = to_aiogram_rich_message(payload, validate=True)
+entities_payload = tc.render(n.Paragraph(n.Bold("Ready")), target=t.TelegramEntities)
+send_kwargs = to_aiogram_entities(entities_payload, validate=True)
+print(send_kwargs["text"], send_kwargs["entities"][0].type)
+
+rich_payload = tc.render(n.Paragraph("Ready"), target=TelegramRich)
+rich_message = to_aiogram_rich_message(rich_payload, validate=True)
 print(rich_message.blocks[0].text)
 ```
 
 ```text
+Ready bold
 Ready
 ```
 
-Pass the model as `rich_message=` to aiogram’s `SendRichMessage` or `SendRichMessageDraft`. The default `validate=False` wraps the dictionary without recursively constructing models. Both modes support multipart attachments: put the aiogram `InputFile` in the relevant media field of the payload before converting it. See [output targets](targets.md#output-targets) for the dictionary output.
+Unpack `**to_aiogram_entities(payload)` into `bot.send_message(...)` or `message.answer(...)` without setting `parse_mode`. Pass `to_aiogram_rich_message(payload)` as `rich_message=` to aiogram’s `SendRichMessage` or `SendRichMessageDraft`. In both helpers, `validate=False` (default) wraps dictionaries via `model_construct` without recursive Pydantic validation overhead; `validate=True` runs `model_validate`. For Rich multipart attachments, put the aiogram `InputFile` in the relevant media field of the payload before converting it. See [output targets](targets.md#output-targets) for dictionary outputs.
 
 ### Dialog widgets
 

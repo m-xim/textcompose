@@ -9,12 +9,13 @@ Pass a target class, configured instance, or supported string alias to `tc.rende
 | Target | Import module | String alias | Output | `parse_mode` |
 | --- | --- | --- | --- | --- |
 | `Plain` | `textcompose.targets` | `"plain"` | `str` | `None` |
+| `TelegramEntities` | `textcompose.targets` | `"entities"`, `"telegram_entities"` | `TelegramTextMessageDict` | `None` |
 | `TelegramHTML` | `textcompose.targets` | `"html"`, `"telegram_html"` | `str` | `"HTML"` |
 | `TelegramMarkdownV2` | `textcompose.targets` | `"telegram_markdown_v2"` | `str` | `"MarkdownV2"` |
 | `GitHubFlavoredMarkdown` | `textcompose.targets` | `"gfm"`, `"github_flavored_markdown"` | `str` | `None` |
 | `TelegramRich` | `textcompose.targets.telegram_rich` | — | `InputRichMessageDict` | `None` |
 
-For Telegram strings, pass `renderer.parse_mode` with the rendered text, without escaping it again. The MarkdownV2 target requires the [`aiogram` extra](targets-and-integrations.md#install-optional-integrations).
+For Telegram strings, pass `renderer.parse_mode` with the rendered text, without escaping it again. For `TelegramEntities`, pass `text` and `entities` directly (or via [`to_aiogram_entities`](targets-and-integrations.md#aiogram-messages-and-entities)) with `parse_mode=None`. None of the built-in targets require optional dependencies.
 
 ### Configure a target
 
@@ -39,24 +40,42 @@ Ready to deploy
 
 See [limits](options-and-policies.md#policies-and-limits-tcpolicy) for budget behavior.
 
-| Feature | Plain | Telegram HTML | Telegram MarkdownV2 | GFM | Telegram Rich |
-| --- | --- | --- | --- | --- | --- |
-| `Bold`, `Italic`, `Strike`, `Code` | Text | Tags | MarkdownV2 | Markdown | Rich text |
-| `Underline`, `Spoiler`, `Mark`, `Sub`, `Sup` | Text | Underline and spoiler tags, mark as bold, sub/sup as text | Underline and spoiler syntax, mark as bold, sub/sup as text | Underline and sub/sup HTML, spoiler and mark as text | Rich text |
-| `Link`, `Mention`, `Emoji`, `Time` | Link adds URL, others use display text or fallback | Links, custom-emoji and time tags | Links, custom-emoji and time syntax | Links, mention/emoji/time display text | Rich text |
-| `Anchor`, `Ref` | Label only | Label only | Label only | HTML anchor and Markdown link | Anchor, anchor link, reference definition or link |
-| Explicit `Text` entities | Raises `ComposeError` | Raises `ComposeError` | Raises `ComposeError` | Raises `ComposeError` | Rich text |
-| `Math` | LaTeX source | Code or preformatted source | Inline or fenced code | Inline or display math | Inline or display math |
-| `Heading`, `Section` | Text; level ignored | Bold; closed section becomes expandable quote | Bold; closed section becomes expandable quote | Headings; explicit `open=` creates details | Heading blocks; explicit `open=` creates details |
-| `List`, `Item` | Text markers and checkboxes | Text markers and checkboxes | Escaped text markers and checkboxes | Markdown lists with numeric start and checkboxes | List items with style, numbering, and checkboxes |
-| `Quote`, `PullQuote` | Text quote markers and credit | Blockquote, expandable on `Quote` | Blockquote, expandable on `Quote` | Markdown blockquote and credit | Blockquote, expandable blockquote, pull quote and credit |
-| `CodeBlock` | Raw code | Preformatted, optional language | Fenced code, optional language | Fenced code, optional language | Preformatted block, optional language |
-| `Table` | Pipe table | Pipe table inside `<pre>` | Pipe table inside fenced code | GFM table | Table with cell metadata and presentation options |
-| `Media`, `Gallery` | Source labels and captions | Media links and captions | Media links and captions | Images for photo/animation, links for other media | Media blocks, collage or slideshow |
-| `Map` | Coordinates and caption | Google Maps link | Google Maps link | Google Maps link | Map block |
-| `Button`, `Buttons` | Label or link fallback | Label or link fallback | Label or link fallback | Label or link fallback | Inline button or button rows |
-| `Thinking` with `draft=True` | Text | Text | Text | Paragraph | Thinking block |
-| `Native` | — | — | — | — | `RichBlock`, `RichText` |
+| Feature | Plain | Telegram Entities | Telegram HTML | Telegram MarkdownV2 | GFM | Telegram Rich |
+| --- | --- | --- | --- | --- | --- | --- |
+| `Bold`, `Italic`, `Strike`, `Code` | Text | Entities | Tags | MarkdownV2 | Markdown | Rich text |
+| `Underline`, `Spoiler`, `Mark`, `Sub`, `Sup` | Text | Underline and spoiler entities, mark as bold, sub/sup as text | Underline and spoiler tags, mark as bold, sub/sup as text | Underline and spoiler syntax, mark as bold, sub/sup as text | Underline and sub/sup HTML, spoiler and mark as text | Rich text |
+| `Link`, `Mention`, `Emoji`, `Time` | Link adds URL, others use display text or fallback | `text_link`, `custom_emoji`, `date_time` entities | Links, custom-emoji and time tags | Links, custom-emoji and time syntax | Links, mention/emoji/time display text | Rich text |
+| `Anchor`, `Ref` | Label only | Label only | Label only | Label only | HTML anchor and Markdown link | Anchor, anchor link, reference definition or link |
+| Explicit `Text` entities | Raises `ComposeError` | Entities (when text matches value) | Raises `ComposeError` | Raises `ComposeError` | Raises `ComposeError` | Rich text |
+| `Math` | LaTeX source | `code` or `pre` entity | Code or preformatted source | Inline or fenced code | Inline or display math | Inline or display math |
+| `Heading`, `Section` | Text; level ignored | Bold; closed section becomes expandable quote | Bold; closed section becomes expandable quote | Bold; closed section becomes expandable quote | Headings; explicit `open=` creates details | Heading blocks; explicit `open=` creates details |
+| `List`, `Item` | Text markers and checkboxes | Text markers and checkboxes | Text markers and checkboxes | Escaped text markers and checkboxes | Markdown lists with numeric start and checkboxes | List items with style, numbering, and checkboxes |
+| `Quote`, `PullQuote` | Text quote markers and credit | Blockquote, expandable on `Quote` | Blockquote, expandable on `Quote` | Blockquote, expandable on `Quote` | Markdown blockquote and credit | Blockquote, expandable blockquote, pull quote and credit |
+| `CodeBlock` | Raw code | `pre` entity, optional language | Preformatted, optional language | Fenced code, optional language | Fenced code, optional language | Preformatted block, optional language |
+| `Table` | Pipe table | Pipe table inside `pre` entity | Pipe table inside `<pre>` | Pipe table inside fenced code | GFM table | Table with cell metadata and presentation options |
+| `Media`, `Gallery` | Source labels and captions | Media links and captions | Media links and captions | Media links and captions | Images for photo/animation, links for other media | Media blocks, collage or slideshow |
+| `Map` | Coordinates and caption | Google Maps link | Google Maps link | Google Maps link | Google Maps link | Map block |
+| `Button`, `Buttons` | Label or link fallback | Label or link fallback | Label or link fallback | Label or link fallback | Label or link fallback | Inline button or button rows |
+| `Thinking` with `draft=True` | Text | Text | Text | Text | Paragraph | Thinking block |
+| `Native` | — | `Span` | `Span`, `RawHTML` | `Span` | — | `RichBlock`, `RichText` |
+
+## Telegram text + entities (`TelegramEntities`)
+
+`TelegramEntities` renders `{"text": str, "entities": list[MessageEntityDict]}` with UTF-16 `offset` and `length` values ready for Telegram Bot API methods (`sendMessage`, `editMessageText`, media captions) without `parse_mode` or escaping overhead:
+
+```python
+import textcompose as tc
+from textcompose import nodes as n, targets as t
+
+view = n.Paragraph("Hello, ", n.Bold(tc.D.name), "!")
+print(tc.render(view, {"name": "Ada 🚀"}, target=t.TelegramEntities))
+```
+
+```text
+{'text': 'Hello, Ada 🚀!', 'entities': [{'type': 'bold', 'offset': 7, 'length': 6}]}
+```
+
+`TelegramEntities`, `TelegramHTML`, and `TelegramMarkdownV2` share the same `TelegramTarget` tree and [`TELEGRAM_POLICY`](options-and-policies.md#built-in-telegram-policies).
 
 ## Telegram Rich messages
 

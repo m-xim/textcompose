@@ -179,7 +179,7 @@ A resolver can request `compiler` as its second parameter after the expression. 
 
 ## Custom targets
 
-Subclass an existing target to vary supported output, or implement `Target[Out]` for a new representation. `TextFormat` provides text joining, root packing, and text limits as a base for string targets. `Target` requires `escape`, `escape_param`, `join_inline`, `join_blocks`, and `pack_root`. Implement node renderers for the nodes that target supports.
+Subclass an existing target to vary supported output, or implement `Target[Out]` for a new representation. `TextFormat` provides text joining, root packing, and text limits as a base for plain-string targets; `TelegramTarget` provides the shared `Span` intermediate tree for Telegram targets. `Target` requires `escape`, `escape_param`, `join_inline`, `join_blocks`, and `pack_root`. Implement node renderers for the nodes that target supports.
 
 ```python
 import textcompose as tc
@@ -199,7 +199,7 @@ print(tc.render("Ready", target=Uppercase))
 READY
 ```
 
-A target can declare `parse_mode`, `default_policy`, `native_types`, `accepts_html_markup`, and `auto_divider_before_footer`. Extension hooks cover limits (`apply_limits`), optional static root compilation (`compile_static_root`), media inference (`detect_media_kind`), paragraph wrapping, divider rendering, and block lowering for inline output. `pack_root` receives the frame and can use it when the body is constant.
+A target can declare `parse_mode`, `default_policy`, `native_types`, `accepts_html_markup`, and `auto_divider_before_footer`. Extension hooks cover intermediate-representation limits (`apply_limits`, executed before `pack_root`), trusted HTML conversion (`render_html_markup`), media inference (`detect_media_kind`), paragraph wrapping, divider rendering, and block lowering for inline output. `pack_root` receives the frame and can use it when the body is constant.
 
 ## Custom markup formats
 
