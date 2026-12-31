@@ -1,10 +1,11 @@
 from datetime import datetime
-from string import punctuation
 from typing import Any
 
 from html_to_markdown import ConversionOptions
 from lxml.html import HtmlElement
 
+from textcompose.core.errors import LimitError
+from textcompose.core.format import Target
 from textcompose.core.node import Block, Kind, Node
 from textcompose.core.policy import Policy
 from textcompose.core.registry import renders
@@ -45,23 +46,30 @@ from textcompose.nodes.inline import (
     Time,
     Underline,
 )
-from textcompose.targets._internal.gfm_fragment import element, join, text_content
+from textcompose.targets._internal.gfm_fragment import (
+    clean_text,
+    count_dom_chars,
+    element,
+    join,
+    serialize,
+    text_content,
+    truncate_dom,
+)
 from textcompose.targets._internal.gfm_fragment import text as dom_text
 from textcompose.targets._internal.markdown import convert_to_gfm
-from textcompose.targets._internal.truncation import markdown_text, truncate_escaped
-from textcompose.targets.html import clean_text, serialize
-from textcompose.targets.text import TextFormat, format_time_fallback
+from textcompose.targets.text import format_time_fallback
 
 __all__ = ["GitHubFlavoredMarkdown"]
 
 
-class GitHubFlavoredMarkdown(TextFormat):
-    """GitHub Flavored Markdown output built by an HTML-to-Markdown converter."""
+class GitHubFlavoredMarkdown(Target[str]):
+    """GitHub Flavored Markdown output built from an intermediate DOM tree."""
 
     parse_mode = None
 
     def __init__(self, *, block_sep: str = "\n\n", hard_breaks: bool = False, policy: Policy | None = None) -> None:
-        super().__init__(block_sep=block_sep, policy=policy)
+        super().__init__(policy=policy)
+        self.block_sep = block_sep
         self.hard_breaks = hard_breaks
 
     def escape(self, text: str) -> HtmlElement | str:
@@ -77,11 +85,19 @@ class GitHubFlavoredMarkdown(TextFormat):
     def escape_param(self, text: str) -> str:
         return clean_text(text)
 
-    def truncate_result(self, result: str, max_chars: int) -> str:
-        # Backslash-escape ASCII punctuation so no new Markdown syntax is created.
-        return truncate_escaped(
-            markdown_text(result), max_chars, lambda char: "\\" + char if char in punctuation else char
-        )
+    def apply_limits(self, result: Any, policy: Policy) -> Any:
+        if policy.limit_mode != "ignore" and policy.max_blocks:
+            raise ValueError("max_blocks is not supported by GitHubFlavoredMarkdown")
+        if policy.limit_mode == "ignore" or policy.max_chars <= 0 or result is None or result == "":
+            return result
+        actual = count_dom_chars(result)
+        if actual <= policy.max_chars:
+            return result
+        if policy.limit_mode == "strict":
+            raise LimitError("max_chars", actual, policy.max_chars)
+        return truncate_dom(result, policy.max_chars)
+
+    _frame_independent_apply_limits = apply_limits
 
     def render_divider_block(self, node: Node[Any], *, inside_quote: bool = False) -> Any:
         return element("hr")
