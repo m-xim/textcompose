@@ -12,11 +12,7 @@ from textcompose.nodes.blocks._internal.table_types import RenderedCell
 
 
 class TextFormat(Target[str]):
-    """Abstract base for plain text, Telegram HTML, GFM, and Telegram MarkdownV2 targets.
-
-    Siblings inherit from `TextFormat` directly rather than from `Plain`, so custom user nodes missing
-    a `@renders(HTML)` implementation fail loudly instead of silently degrading to unescaped plain text.
-    """
+    """Base class for plain-string targets (`Plain` and custom string targets)."""
 
     def __init__(self, *, block_sep: str = "\n\n", policy: Policy | None = None) -> None:
         super().__init__(policy=policy)
@@ -43,14 +39,15 @@ class TextFormat(Target[str]):
 
     _frame_independent_pack_root = pack_root
 
-    def apply_limits(self, result: str, policy: Policy) -> str:
+    def apply_limits(self, result: Any, policy: Policy) -> str:
         if policy.limit_mode != "ignore" and policy.max_blocks:
             raise ValueError("max_blocks is not supported by text targets")
-        if policy.limit_mode == "ignore" or policy.max_chars <= 0 or len(result) <= policy.max_chars:
-            return result
+        text = "" if result is None else str(result)
+        if policy.limit_mode == "ignore" or policy.max_chars <= 0 or len(text) <= policy.max_chars:
+            return text
         if policy.limit_mode == "strict":
-            raise LimitError("max_chars", len(result), policy.max_chars)
-        return self.truncate_result(result, policy.max_chars)
+            raise LimitError("max_chars", len(text), policy.max_chars)
+        return self.truncate_result(text, policy.max_chars)
 
     def truncate_result(self, result: str, max_chars: int) -> str:
         return truncate_text_budget(result, max_chars)

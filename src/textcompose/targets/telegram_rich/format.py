@@ -103,9 +103,10 @@ class TelegramRich(RichInlineRenders, RichBlockRenders, RichStructuredRenders, T
 
     _frame_independent_pack_root = pack_root
 
-    def apply_limits(self, result: InputRichMessageDict, policy: Policy) -> InputRichMessageDict:
+    def apply_limits(self, result: Any, policy: Policy) -> InputRichMessageDict:
+        packed: InputRichMessageDict = pack_rich_root(result)
         if policy.limit_mode == "ignore" or (not policy.max_blocks and not policy.max_chars):
-            return result
+            return packed
 
         max_blocks = policy.max_blocks
         max_chars = policy.max_chars
@@ -122,12 +123,12 @@ class TelegramRich(RichInlineRenders, RichBlockRenders, RichStructuredRenders, T
 
         if policy.limit_mode == "truncate":
             try:
-                check(result)
+                check(packed)
             except LimitError:
-                blocks = enforce_rich_budget(result.get("blocks") or [], max_blocks=max_blocks, max_chars=max_chars)
-                result = {**result, "blocks": blocks}
-        check(result)
-        return result
+                blocks = enforce_rich_budget(packed.get("blocks") or [], max_blocks=max_blocks, max_chars=max_chars)
+                packed = {**packed, "blocks": blocks}
+        check(packed)
+        return packed
 
     _frame_independent_apply_limits = apply_limits
 

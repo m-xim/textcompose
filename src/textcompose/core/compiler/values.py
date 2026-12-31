@@ -53,7 +53,7 @@ class TextFormatter:
                     raise RenderError(
                         f"HTML-protocol value cannot be rendered in {type(self.fmt).__name__}; use an HTML target or nodes.TelegramHTML(...)"
                     )
-                return normalize_empty(val.__html__())
+                return self.fmt.render_html_markup(val.__html__())
             if allow_rules:
                 if self.rules is None:
                     self.rules = {}

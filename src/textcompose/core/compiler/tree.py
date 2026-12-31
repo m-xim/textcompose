@@ -46,8 +46,8 @@ def _build_root_template(*, has_limits: bool) -> tuple[Any, str]:
             ),
         )
     )
+    fb.add(assign("val", Var("_c_apply_limits").call(val_v, Var("_c_policy"))))
     fb.add(assign("result", Var("_c_pack_root").call(val_v, Var("_c_root_kind"), frame_v)))
-    fb.add(assign("result", Var("_c_apply_limits").call(res_v, Var("_c_policy"))))
     if has_limits:
         fb.add(ExprStmt(Var("_c_check_limits").call(res_v)))
     fb.add(ret(res_v))
@@ -192,9 +192,6 @@ class Compiler:
         return best
 
     def compile_root(self, root: Any) -> Fn:
-        if (static := self.fmt.compile_static_root(root, self.policy)) is not None:
-            return Const(static)
-
         root_kind = root_kind_of(root)
         body_fn = self.compile_child(root, expected_kind=root_kind)
 

@@ -4,7 +4,7 @@ from enum import Enum
 from inspect import Parameter, signature
 from itertools import product
 from types import get_original_bases
-from typing import Any, Literal, get_origin
+from typing import Any, Literal, get_args, get_origin
 
 from textcompose.core.errors import ComposeError, SchemaError
 
@@ -80,10 +80,25 @@ def build_table(cls: type, attr: str) -> dict[type, str]:
 
 def format_levels(cls: type, generic_root: type) -> tuple[Any, ...]:
     """Interleave `cls.__mro__` with parameterized generic bases such as `Target[str]`."""
+    type_map: dict[Any, Any] = {}
+    for level in cls.__mro__:
+        for base in get_original_bases(level):
+            origin = get_origin(base)
+            if origin is None:
+                continue
+            params = getattr(origin, "__type_params__", ())
+            for param, arg in zip(params, get_args(base), strict=False):
+                type_map[param] = type_map.get(arg, arg)
+
     levels: list[Any] = []
     for level in cls.__mro__:
         levels.append(level)
-        levels.extend(base for base in get_original_bases(level) if get_origin(base) is generic_root)
+        for base in get_original_bases(level):
+            if get_origin(base) is generic_root:
+                args = tuple(type_map.get(arg, arg) for arg in get_args(base))
+                specialized = generic_root[*args] if args else base
+                if specialized not in levels:
+                    levels.append(specialized)
     return tuple(levels)
 
 

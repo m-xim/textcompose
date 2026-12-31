@@ -61,7 +61,8 @@ class Jinja(Node[Inline]):
                     value = invoker(value, frame)
                 if isinstance(value, Node):
                     if html:
-                        result = compiler.render_live_node(value, frame, expected_kind=Inline)
+                        raw_fragment = compiler.render_live_node(value, frame, expected_kind=Inline)
+                        result = fmt.pack_root(raw_fragment, Inline, frame) if raw_fragment is not None else ""
                         if not isinstance(result, str):
                             raise ComposeError("Jinja cannot interpolate native output objects")
                         return JinjaMarkup(result)
