@@ -1,5 +1,6 @@
 from typing import Any
 
+from textcompose.targets._internal.fragments import merge_fragments
 from textcompose.targets.telegram_rich.types import (
     InputRichBlockUnion,
     InputRichMessageDict,
@@ -14,29 +15,7 @@ _FLATTEN_QUOTE_BLOCKS = frozenset(("blockquote", "expandable_blockquote"))
 
 def merge_adjacent_strings(parts: list[Any], sep: str = "") -> RichTextUnion | None:
     """Flatten `RichTextUnion` lists and coalesce adjacent plain `str` segments."""
-    flat: list[Any] = []
-    for idx, part in enumerate(parts):
-        if idx > 0 and sep:
-            flat.append(sep)
-        if isinstance(part, list):
-            flat.extend(part)
-        else:
-            flat.append(part)
-
-    merged: list[Any] = []
-    for item in flat:
-        if item is None or item == "":
-            continue
-        if isinstance(item, str) and merged and isinstance(merged[-1], str):
-            merged[-1] = merged[-1] + item
-        else:
-            merged.append(item)
-
-    if not merged:
-        return None
-    if len(merged) == 1:
-        return merged[0]
-    return merged
+    return merge_fragments(parts, sep)
 
 
 def flatten_rich_blocks_to_inline(value: Any) -> RichTextUnion | None:

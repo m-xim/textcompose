@@ -86,8 +86,6 @@ class GitHubFlavoredMarkdown(Target[str]):
         return clean_text(text)
 
     def apply_limits(self, result: Any, policy: Policy) -> Any:
-        if policy.limit_mode != "ignore" and policy.max_blocks:
-            raise ValueError("max_blocks is not supported by GitHubFlavoredMarkdown")
         if policy.limit_mode == "ignore" or policy.max_chars <= 0 or result is None or result == "":
             return result
         actual = count_dom_chars(result)

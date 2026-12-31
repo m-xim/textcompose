@@ -30,7 +30,7 @@ from textcompose.core.structure import infer_node_kinds, root_kind_of, structura
 _ROOT_MARKS = (DividerMark, FooterMark)
 
 
-def _build_root_template(*, has_limits: bool) -> tuple[Any, str]:
+def _build_root_template(*, has_apply_limits: bool, has_check_limits: bool) -> tuple[Any, str]:
     fb = FunctionBuilder(name="_tc_render_root", params=("frame",))
     frame_v = Var("frame")
     val_v = Var("val")
@@ -46,17 +46,22 @@ def _build_root_template(*, has_limits: bool) -> tuple[Any, str]:
             ),
         )
     )
-    fb.add(assign("val", Var("_c_apply_limits").call(val_v, Var("_c_policy"))))
+    if has_apply_limits:
+        fb.add(assign("val", Var("_c_apply_limits").call(val_v, Var("_c_policy"))))
     fb.add(assign("result", Var("_c_pack_root").call(val_v, Var("_c_root_kind"), frame_v)))
-    if has_limits:
+    if has_check_limits:
         fb.add(ExprStmt(Var("_c_check_limits").call(res_v)))
     fb.add(ret(res_v))
 
     return fb.build_code(filename_prefix="<textcompose:root>")
 
 
-_ROOT_TEMPLATE_NO_LIMITS = _build_root_template(has_limits=False)
-_ROOT_TEMPLATE_WITH_LIMITS = _build_root_template(has_limits=True)
+_ROOT_TEMPLATES: dict[tuple[bool, bool], tuple[Any, str]] = {
+    (False, False): _build_root_template(has_apply_limits=False, has_check_limits=False),
+    (True, False): _build_root_template(has_apply_limits=True, has_check_limits=False),
+    (False, True): _build_root_template(has_apply_limits=False, has_check_limits=True),
+    (True, True): _build_root_template(has_apply_limits=True, has_check_limits=True),
+}
 
 
 def annotate_node_error(exc: Exception, node_name: str) -> None:
@@ -118,6 +123,8 @@ class Compiler:
     ) -> None:
         self.fmt = fmt
         self.policy = policy if policy is not None else fmt.policy
+        if not ancestors:
+            fmt.validate_policy(self.policy)
         self.ancestors = ancestors
         self._inside_quote = inside_quote
         self.inline_mode = inline_mode
@@ -199,7 +206,14 @@ class Compiler:
         pack_root = fmt.pack_root
         apply_limits = fmt.apply_limits
         policy = self.policy
-        has_limits = policy.limit_mode != LimitMode.IGNORE and bool(policy.limits)
+        pack_impl = getattr(pack_root, "__func__", None)
+        limit_impl = getattr(apply_limits, "__func__", None)
+        is_standard_limit = limit_impl is not None and limit_impl is getattr(
+            type(fmt), "_frame_independent_apply_limits", None
+        )
+        has_budget = policy.limit_mode != LimitMode.IGNORE and bool(policy.max_chars or policy.max_blocks)
+        has_apply_limits = has_budget or not is_standard_limit
+        has_check_limits = policy.limit_mode != LimitMode.IGNORE and bool(policy.limits)
 
         ns: dict[str, Any] = {
             "_c_body": body_fn,
@@ -209,26 +223,22 @@ class Compiler:
             "_j": fmt.join_blocks,
             "_c_pack_root": pack_root,
             "_c_root_kind": root_kind,
-            "_c_apply_limits": apply_limits,
-            "_c_policy": policy,
         }
-        if has_limits:
+        if has_apply_limits:
+            ns["_c_apply_limits"] = apply_limits
+            ns["_c_policy"] = policy
+        if has_check_limits:
             ns["_c_check_limits"] = policy.check_limits
-            fn_code, source = _ROOT_TEMPLATE_WITH_LIMITS
-        else:
-            fn_code, source = _ROOT_TEMPLATE_NO_LIMITS
+        fn_code, source = _ROOT_TEMPLATES[(has_apply_limits, has_check_limits)]
 
         root_fn: Any = FunctionType(fn_code, ns)
         root_fn.__tc_source__ = source
 
         # Only fold root packing when both `pack_root` and `apply_limits` declare frame independence.
-        pack_impl = getattr(pack_root, "__func__", None)
-        limit_impl = getattr(apply_limits, "__func__", None)
         if (
             pack_impl is not None
             and pack_impl is getattr(type(fmt), "_frame_independent_pack_root", None)
-            and limit_impl is not None
-            and limit_impl is getattr(type(fmt), "_frame_independent_apply_limits", None)
+            and is_standard_limit
         ):
             return self.fold(root_fn, body_fn)
         return root_fn

@@ -43,6 +43,7 @@ class TelegramRich(RichInlineRenders, RichBlockRenders, RichStructuredRenders, T
 
     parse_mode = None
     auto_divider_before_footer = True
+    supports_block_budget = True
     native_types = (RichBlock, RichText)
     default_policy = TELEGRAM_RICH_POLICY
 

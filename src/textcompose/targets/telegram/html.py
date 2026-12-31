@@ -250,9 +250,6 @@ class TelegramHTML(TelegramTarget[str]):
             return cleaned
         return RawHTML.from_html(cleaned, sanitize=False)
 
-    def escape_param(self, text: str) -> str:
-        return clean_telegram_text(text)
-
     def render_html_markup(self, markup: str) -> RawHTML | None:
         return RawHTML.from_html(markup, sanitize=self._escape_enabled)
 

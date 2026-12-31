@@ -5,6 +5,7 @@ from typing import Any
 
 from textcompose.core.errors import LimitError
 from textcompose.core.policy import Policy
+from textcompose.targets._internal.fragments import merge_fragments
 from textcompose.targets.telegram.types import TelegramEntityType
 
 _CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
@@ -85,34 +86,7 @@ type TelegramNode = str | Span | CustomLeaf | list[TelegramNode] | None
 
 def join_telegram_nodes(parts: list[Any], sep: str = "") -> TelegramNode:
     """Flatten `TelegramNode` sequences and coalesce adjacent plain `str` segments."""
-    if not parts:
-        return None
-    if len(parts) == 1 and not isinstance(parts[0], list):
-        single = parts[0]
-        return None if single is None or single == "" else single
-    flat: list[Any] = []
-    for idx, part in enumerate(parts):
-        if idx > 0 and sep:
-            flat.append(sep)
-        if isinstance(part, list):
-            flat.extend(part)
-        else:
-            flat.append(part)
-
-    merged: list[TelegramNode] = []
-    for item in flat:
-        if item is None or item == "":
-            continue
-        if type(item) is str and merged and type(merged[-1]) is str:
-            merged[-1] = merged[-1] + item
-        else:
-            merged.append(item)
-
-    if not merged:
-        return None
-    if len(merged) == 1:
-        return merged[0]
-    return merged
+    return merge_fragments(parts, sep)
 
 
 def tree_plain_text(node: TelegramNode) -> str:
@@ -247,8 +221,6 @@ def truncate_telegram_tree(node: TelegramNode, max_chars: int) -> TelegramNode:
 
 
 def enforce_telegram_limits(node: TelegramNode, policy: Policy) -> TelegramNode:
-    if policy.limit_mode != "ignore" and policy.max_blocks:
-        raise ValueError("max_blocks is not supported by Telegram text targets; use TelegramRich for block budgets")
     if policy.limit_mode == "ignore" or policy.max_chars <= 0 or node is None:
         return node
     max_chars = policy.max_chars

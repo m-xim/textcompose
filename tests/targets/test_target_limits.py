@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-from textcompose import Policy, compile, render
+from textcompose import D, Policy, compile, render
 from textcompose.core.errors import LimitError, NestingError
 from textcompose.nodes import Bold, Code, Doc, Mention, Paragraph, Spoiler
 from textcompose.targets import GitHubFlavoredMarkdown, Plain, TelegramHTML, TelegramMarkdownV2
@@ -61,7 +61,15 @@ def test_target_policy_controls_nesting() -> None:
 
 def test_unsupported_text_block_limit_is_explicit() -> None:
     with pytest.raises(ValueError, match="max_blocks"):
-        render(Paragraph("hello"), target=Plain(policy=Policy(max_blocks=1)))
+        compile(Paragraph(D.text), Plain(policy=Policy(max_blocks=1)))
+
+
+def test_default_unlimited_policy_elides_runtime_limit_call() -> None:
+    renderer = compile(Paragraph(D.text), Plain())
+    assert renderer.source is not None
+    assert "_c_apply_limits" not in renderer.source
+    assert "_c_check_limits" not in renderer.source
+    assert renderer({"text": "hello"}) == "hello"
 
 
 def test_rich_strict_mode_rejects_limits_without_truncation() -> None:

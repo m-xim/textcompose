@@ -39,8 +39,6 @@ class TextFormat(Target[str]):
     _frame_independent_pack_root = pack_root
 
     def apply_limits(self, result: Any, policy: Policy) -> str:
-        if policy.limit_mode != "ignore" and policy.max_blocks:
-            raise ValueError("max_blocks is not supported by text targets")
         text = "" if result is None else str(result)
         if policy.limit_mode == "ignore" or policy.max_chars <= 0 or len(text) <= policy.max_chars:
             return text

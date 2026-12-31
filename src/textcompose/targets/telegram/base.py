@@ -155,7 +155,7 @@ class TelegramTarget[Out](Target[Out]):
     # --- Blocks ---
     @renders(Doc)
     def render_doc(self, children: TelegramNode) -> TelegramNode:
-        return children if children is not None else ""
+        return children
 
     @renders(Paragraph)
     def render_paragraph(self, content: TelegramNode) -> TelegramNode:

@@ -38,6 +38,7 @@ class Target[Out](ABC):
     parse_mode: ClassVar[str | None] = None
     accepts_html_markup: ClassVar[bool] = False
     auto_divider_before_footer: ClassVar[bool] = False
+    supports_block_budget: ClassVar[bool] = False
     native_types: ClassVar[tuple[type, ...]] = ()
     default_policy: ClassVar[Policy] = DEFAULT_POLICY
 
@@ -56,6 +57,11 @@ class Target[Out](ABC):
     @property
     def policy(self) -> Policy:
         return getattr(self, "_policy", self.default_policy)
+
+    def validate_policy(self, policy: Policy) -> None:
+        """Validate target-specific policy constraints once at compile time."""
+        if policy.limit_mode != "ignore" and policy.max_blocks and not self.supports_block_budget:
+            raise ValueError(f"max_blocks is not supported by {type(self).__name__}")
 
     def apply_limits(self, result: Any, policy: Policy) -> Any:
         """Validate or truncate the evaluated intermediate representation before `pack_root`."""
