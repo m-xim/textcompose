@@ -1,54 +1,73 @@
-name: Release & Publish
+name: release
 
-on: workflow_dispatch
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions: {}
 
 jobs:
-  release:
+  release-please:
+    name: Release Please
     runs-on: ubuntu-latest
-    concurrency:
-      group: ${{ github.workflow }}-release-${{ github.ref_name }}
-      cancel-in-progress: true
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
 
+  build:
+    if: needs.release-please.outputs.release_created == 'true'
+    needs: release-please
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          python-version: "3.14"
+          enable-cache: false
+      - name: Build sdist and wheel
+        run: uv build
+      - name: Verify distribution versions
+        env:
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: |
+          test -f "dist/textcompose-${VERSION}.tar.gz"
+          test -f "dist/textcompose-${VERSION}-py3-none-any.whl"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-distributions
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    if: needs.release-please.outputs.release_created == 'true'
+    needs: [release-please, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: pypi
     permissions:
       id-token: write
-      contents: write
-
     steps:
-      - name: 🛎️ Checkout repository
-        uses: actions/checkout@v6
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          ref: ${{ github.ref_name }}
-          fetch-depth: 0
-
-      - name: 🏷️ Semantic Version Release
-        id: release
-        uses: python-semantic-release/python-semantic-release@v10.0.2
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          git_committer_name: "github-actions"
-          git_committer_email: "actions@users.noreply.github.com"
-
-      - name: 🐍 Setup uv & venv
-        if: steps.release.outputs.released == 'true'
-        uses: astral-sh/setup-uv@v8.1.0
-
-      - name: 📦 Update uv.lock
-        if: steps.release.outputs.released == 'true'
-        run: uv lock
-
-      - name: 🏗️ Build package (sdist & wheel)
-        if: steps.release.outputs.released == 'true'
-        run: uv build --no-sources
-
-      - name: 🚀 Publish | Upload to GitHub Release Assets
-        if: steps.release.outputs.released == 'true'
-        uses: python-semantic-release/publish-action@v10.5.3
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          tag: ${{ steps.release.outputs.tag }}
-
-      - name: 🐍 Publish to PyPI
-        if: steps.release.outputs.released == 'true'
-        env:
-          UV_PUBLISH_TOKEN: ${{ secrets.PYPI_TOKEN }}
-        run: uv publish
+          name: python-distributions
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

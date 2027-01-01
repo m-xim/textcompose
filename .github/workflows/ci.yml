@@ -1,0 +1,77 @@
+name: ci
+
+on:
+  push:
+    branches: [main, v2]
+  pull_request:
+  schedule:
+    - cron: "0 3 * * 1" # weekly: catch breakage from new dependency releases
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          python-version: "3.14"
+          enable-cache: true
+          cache-dependency-glob: pyproject.toml
+      - run: uv tool install rust-just
+      - run: just install
+      - run: just lint
+      - run: just type-check
+      - run: just cov
+      - run: just build
+
+  test:
+    name: Python ${{ matrix.python }} / ${{ matrix.os }} / ${{ matrix.resolution }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ["3.14", "3.15"]
+        resolution: [highest]
+        include:
+          - { os: windows-latest, python: "3.14", resolution: highest }
+          - { os: windows-latest, python: "3.15", resolution: highest }
+          - { os: macos-latest, python: "3.14", resolution: highest }
+          - { os: macos-latest, python: "3.15", resolution: highest }
+          # lower bounds in pyproject.toml must really work
+          - { os: ubuntu-latest, python: "3.14", resolution: lowest-direct }
+          - { os: ubuntu-latest, python: "3.15", resolution: lowest-direct }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          python-version: ${{ matrix.python }}
+          enable-cache: true
+          cache-dependency-glob: pyproject.toml
+      - name: Verify optional integrations are installed
+        env:
+          UV_RESOLUTION: ${{ matrix.resolution }}
+        run: uv run python -c "import aiogram_dialog, hypothesis, jinja2, maxo.dialogs, sulguk"
+      - name: Run tests
+        env:
+          UV_RESOLUTION: ${{ matrix.resolution }}
+        run: uv run --no-sync pytest
+      - name: Run tests with magic-filter 2
+        if: matrix.os == 'ubuntu-latest' && matrix.resolution == 'highest'
+        run: |
+          uv pip install --no-deps 'magic-filter==2.0.0'
+          uv run --no-sync pytest

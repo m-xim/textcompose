@@ -1,0 +1,188 @@
+import re
+from dataclasses import dataclass, replace
+from typing import Any
+
+from textcompose.core.errors import LimitError
+from textcompose.core.policy import Policy
+from textcompose.targets._internal.fragments import merge_fragments
+from textcompose.targets.telegram.types import TelegramEntityType
+
+_CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
+
+
+def clean_telegram_text(value: str) -> str:
+    if "\r" in value:
+        value = value.replace("\r\n", "\n").replace("\r", "\n")
+    return _CONTROL_CHARS_RE.sub("", value)
+
+
+def utf16_len(text: str) -> int:
+    """Return length of `text` in UTF-16 code units (Telegram Bot API unit)."""
+    if text.isascii():
+        return len(text)
+    return len(text.encode("utf-16-le")) // 2
+
+
+def slice_utf16(text: str, budget: int) -> tuple[str, int]:
+    """Return `(prefix, used_utf16)` fitting in `budget` UTF-16 code units without splitting code points."""
+    if budget <= 0 or not text:
+        return "", 0
+    if text.isascii():
+        cut = text[:budget]
+        return cut, len(cut)
+    used = 0
+    for idx, char in enumerate(text):
+        width = 2 if ord(char) > 0xFFFF else 1
+        if used + width > budget:
+            return text[:idx], used
+        used += width
+    return text, used
+
+
+@dataclass(frozen=True, slots=True)
+class Span:
+    """Structured Telegram formatting / entity span."""
+
+    kind: TelegramEntityType
+    content: TelegramNode
+    url: str | None = None
+    language: str | None = None
+    custom_emoji_id: str | None = None
+    unix_time: int | None = None
+    date_time_format: str | None = None
+
+    @property
+    def is_atomic(self) -> bool:
+        return self.kind == "custom_emoji"
+
+
+type TelegramNode = str | Span | list[TelegramNode] | None
+
+
+def join_telegram_nodes(parts: list[Any], sep: str = "") -> TelegramNode:
+    """Flatten `TelegramNode` sequences and coalesce adjacent plain `str` segments."""
+    return merge_fragments(parts, sep)
+
+
+def tree_plain_text(node: TelegramNode) -> str:
+    """Extract unescaped visible text from a `TelegramNode`."""
+    if node is None:
+        return ""
+    if type(node) is str:
+        return node
+    if isinstance(node, Span):
+        return tree_plain_text(node.content)
+    if isinstance(node, list):
+        return "".join(tree_plain_text(part) for part in node)
+    return str(node)
+
+
+def indent_telegram_lines(node: TelegramNode, indent: str) -> TelegramNode:
+    """Indent continuation lines inside `node` while preserving `Span` wrappers."""
+    if node is None or not indent:
+        return node
+    if type(node) is str:
+        return node.replace("\n", f"\n{indent}") if "\n" in node else node
+    if isinstance(node, Span):
+        return replace(node, content=indent_telegram_lines(node.content, indent))
+    if isinstance(node, list):
+        return [indent_telegram_lines(part, indent) for part in node]
+    return node
+
+
+def count_telegram_tree_chars(node: TelegramNode) -> int:
+    """Count visible characters of `node` in UTF-16 code units without re-parsing."""
+    if node is None:
+        return 0
+    if type(node) is str:
+        return utf16_len(node)
+    if isinstance(node, Span):
+        return count_telegram_tree_chars(node.content)
+    if isinstance(node, list):
+        total = 0
+        for part in node:
+            total += count_telegram_tree_chars(part)
+        return total
+    return 0
+
+
+def _append_ellipsis(node: TelegramNode) -> TelegramNode:
+    """Append `'…'` inside the last non-atomic text leaf of `node`."""
+    if type(node) is str:
+        return node + "…"
+    if isinstance(node, Span):
+        if node.is_atomic:
+            return [node, "…"]
+        return replace(node, content=_append_ellipsis(node.content))
+    if isinstance(node, list) and node:
+        last = node[-1]
+        if type(last) is str:
+            return [*node[:-1], last + "…"]
+        if isinstance(last, Span) and not last.is_atomic:
+            return [*node[:-1], replace(last, content=_append_ellipsis(last.content))]
+        return [*node, "…"]
+    return [node, "…"] if node is not None else "…"
+
+
+def truncate_telegram_tree(node: TelegramNode, max_chars: int) -> TelegramNode:
+    """Truncate `node` to at most `max_chars` visible UTF-16 code units while preserving `Span` wrappers."""
+    if max_chars <= 0 or node is None:
+        return None
+    if count_telegram_tree_chars(node) <= max_chars:
+        return node
+    if max_chars == 1:
+        return "…"
+
+    remaining = max_chars - 1
+
+    def walk(cur: TelegramNode) -> TelegramNode:
+        nonlocal remaining
+        if cur is None or remaining <= 0:
+            return None
+        if type(cur) is str:
+            cut, used = slice_utf16(cur, remaining)
+            remaining -= used
+            if len(cut) < len(cur):
+                remaining = 0
+            return cut or None
+        if isinstance(cur, Span):
+            if cur.is_atomic:
+                span_len = count_telegram_tree_chars(cur.content)
+                if span_len == 0:
+                    return None
+                if span_len > remaining:
+                    remaining = 0
+                    return None
+                remaining -= span_len
+                return cur
+            inner = walk(cur.content)
+            if inner is None or inner == "":
+                return None
+            return cur if inner is cur.content else replace(cur, content=inner)
+        if isinstance(cur, list):
+            acc: list[TelegramNode] = []
+            for part in cur:
+                if remaining <= 0:
+                    break
+                piece = walk(part)
+                if piece is not None and piece != "":
+                    acc.append(piece)
+            return join_telegram_nodes(acc)
+        return None
+
+    trimmed = walk(node)
+    if trimmed is None or trimmed == "":
+        return "…"
+    return join_telegram_nodes([_append_ellipsis(trimmed)])
+
+
+def enforce_telegram_limits(node: TelegramNode, policy: Policy) -> TelegramNode:
+    if policy.limit_mode == "ignore" or policy.max_chars <= 0 or node is None:
+        return node
+    max_chars = policy.max_chars
+    actual = count_telegram_tree_chars(node)
+    if actual <= max_chars:
+        return node
+    if policy.limit_mode == "strict":
+        raise LimitError("max_chars", actual, max_chars)
+    return truncate_telegram_tree(node, max_chars)
