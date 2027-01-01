@@ -67,6 +67,7 @@ Tree("Project", *tree.children, layout=TreeLayout.ELBOW)
 - Branch marks appear before child labels.
 - `style`: one of the presets below, or a custom `TreeStyle`. The root defaults to `TreeStylePreset.UNICODE`; each child inherits its parent's style unless it sets an override.
 - `indent`: number of spaces per nested level, default `2`. Set `layout` and `indent` on the root only.
+- `show_root`: set to `False` on a `DOWN` layout root to render only its children. The root label may then be `None`; if no children are visible, the tree is omitted. This allows a separate heading block above the tree.
 - `Tree.when`: conditional visibility. Hidden nodes are removed before the renderer selects last-child connectors.
 - `label` accepts normal TextCompose inline content, so labels can be formatted per target.
 
@@ -115,6 +116,7 @@ Set it to an empty string to remove the long stroke:
 Tree("Project", *tree.children, style=TreeStyle(horizontal=""))
 ```
 
+
 ```text
 Project
 ├ src
@@ -126,6 +128,24 @@ Project
    └ nodes
       └ test_tree.py
 ```
+
+For bold connectors followed by two spaces, for example below a separate
+heading, use a custom style and omit the root:
+
+```python
+Tree(
+    None,
+    Tree("First field"),
+    Tree("Second field"),
+    style=TreeStyle(horizontal="", spacing="  ", bold=True),
+    show_root=False,
+)
+```
+
+The selected target controls how bold is represented. Plain text strips the
+formatting. The default `spacing=" "` and `bold=False` preserve existing
+styles. `spacing` and `bold` are inherited and can be overridden per subtree.
+
 
 Per-node style override:
 
